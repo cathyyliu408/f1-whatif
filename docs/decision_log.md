@@ -62,3 +62,37 @@ Template:
 ### 2026-12-03 — Check: summed points equal official standings (1991–2025)
 - What we did: summed each driver's official race + sprint points per season and compared them with official_standings.
 - Result: zero mismatches for every season from 1991 to 2025. This confirms the download and flattening are complete before we write our own scoring in Phase 3.
+
+### 2026-12-03 — One scoring function for everything
+- What we did: scoring.score_season(results, rules, sprints, quirks) computes every standings table in the project; rules.py holds every points system as a Rules object (points table, sprint table, fastest-lap bonus, best-N).
+- Alternative considered: separate scoring code inside each analysis.
+- What it costs: nothing extra; the function must handle every era's extras.
+- Why it is acceptable: the scoring is written and validated once, so if the official-standings test passes, all three analyses score correctly. score_season works on whole columns (NumPy) so the Monte Carlo can call it thousands of times.
+
+### 2026-12-03 — Validation result: official standings reproduced 1991–2025
+- What we did: tests/test_validation.py scores every season from 1991 to 2025 with the real rules and compares with Jolpica's official final standings: every driver's points, and the order of every ranked driver.
+- Result: all 35 seasons match exactly, after one fix (below).
+- What it does not guarantee: that a re-scored season is realistic, since teams would have raced differently under other rules.
+
+### 2026-12-03 — Final tie-break: earliest best result
+- What we did: ties are broken by countback (most wins, then most 2nds, ...); if still tied, the driver who achieved their best result earlier in the season ranks higher.
+- Why: the first validation run failed for 1991 (Suzuki vs Bailey, one 6th place each) and 1994 (Wendlinger vs de Cesaris, a 4th and a 6th each). In both, the official table ranks the driver whose best result came first. This only affects drivers far down the table.
+- Alternative considered: alphabetical, or leaving those two seasons as known mismatches.
+- What it costs: an extra rule we inferred from the data rather than from the FIA rulebook text.
+
+### 2026-12-03 — Drivers without an official position; Schumacher 1997
+- What we did: Jolpica gives no position to most 0-point drivers and to Michael Schumacher in 1997 (disqualified from the championship, points kept: 78). The validation checks these drivers on points only.
+- What it costs: in our re-scoring, 1997 Schumacher is scored like everyone else, so under another points system he could appear as "champion" even though he was excluded.
+- Why it is acceptable: the race results themselves stand; we will mark 1997 with a note in the re-scoring analysis and dashboard.
+
+### 2026-12-03 — Presets keep the real sprint points
+- What we did: applying a historical preset (e.g. 1991–2002) to a 2021+ season changes only the Grand Prix table; sprints keep that season's real sprint points.
+- Alternative considered: no sprint points under presets from eras without sprints.
+- What it costs: a "1991–2002 rules" re-scoring of 2023 is a hybrid.
+- Why it is acceptable: it isolates the question we ask (does the race points table change the champion?). Custom rules can set sprint points to zero.
+
+### 2026-12-03 — Pre-1991 scoring is approximate
+- What we did: official_rules() before 1991 uses the era's race table and the 1950s fastest-lap point, but not dropped scores (best-N rules changed nearly every year) or shared drives.
+- What it costs: pre-1991 standings and some champions differ from the official ones; fastest-lap data only exists from 2004, so the 1950s bonus cannot be applied to 1950s seasons.
+- Why it is acceptable: this was a scope decision from the start; those seasons are labelled approximate everywhere.
+- Measured: with all results counted, our pre-1991 champion matches the official one in 38 of 41 seasons. The 3 differences are dropped-score seasons: 1950 (Fagioli instead of Farina; fastest-lap points also missing), 1964 (Graham Hill instead of Surtees) and 1988 (Prost instead of Senna). Hill and Prost scored more points in total but lost the title because only their best results counted.
