@@ -1,0 +1,71 @@
+"""Page 5: Analysis 2, title robustness (sensitivity to the points table)."""
+
+import pandas as pd
+import plotly.express as px
+import streamlit as st
+
+import api_client
+import ui
+
+calls = ui.Calls()
+ui.header("Title robustness", """
+Instead of another era's points table, take the real one and **change every place's points a little at random**
+(e.g. 25-18-15 might become 27-17-15). We make 1,000 such nearby tables per season.
+**Robustness = the share of them in which the same driver is still champion.**
+100% = the title was safe; near 50% = a small rule change could have flipped it.
+""")
+
+c1, c2, c3 = st.columns([2, 1, 1])
+with c1:
+    delta = st.slider("How much each place's points may change (±)", 0.0, 0.5, 0.2, 0.05, format="%.2f",
+                      key="rob_delta", help="0.2 = each place's points multiplied by a random number from 0.8 to 1.2.")
+with c2:
+    k = st.select_slider("Random tables per season", [200, 500, 1000, 2000, 5000], 1000, key="rob_k")
+with c3:
+    seed = st.number_input("Random seed", 0, 10_000, 42, key="rob_seed",
+                           help="The same seed always gives the same answer.")
+st.caption(f"±{delta:.0%} means each place's points are multiplied by a random number between "
+           f"{1 - delta:.2f} and {1 + delta:.2f}, then the table is sorted so a higher place is never worth less.")
+
+data = calls(api_client.robustness, None, delta, k, seed)
+df = pd.DataFrame(data["seasons"])
+df["era"] = df["approximate"].map({True: "before 1991 (approximate)", False: "1991 on (exact)"})
+df["champion"] = df["champion_name"]
+
+st.subheader(f"Every season at ±{delta:.0%}")
+fig = px.bar(df, x="season", y="robustness", color="era", hover_data=["champion"],
+             color_discrete_map={"before 1991 (approximate)": ui.GREY, "1991 on (exact)": ui.BLUE},
+             labels={"season": "Season", "robustness": "Robustness (share of nearby tables, %)", "era": ""})
+ui.percent_axis(fig)
+ui.chart(fig, 400)
+exact = df[~df["approximate"]]
+fragile = exact.nsmallest(3, "robustness")
+ui.caption(f"short bars are fragile titles. From 1991 on, {int((exact['robustness'] == 1).sum())} of {len(exact)} "
+           f"titles are 100% robust; the most fragile are "
+           + ", ".join(f"{r.season} {r.champion_name} ({r.robustness:.0%})" for r in fragile.itertuples()) + ".")
+
+st.subheader("One season: robustness as the changes get bigger")
+season = ui.season_select(df["season"].tolist(), 2008, key="rob_season")
+one = calls(api_client.robustness, season, delta, k, seed, True)
+curve = pd.DataFrame(one["curve"])
+row = one["seasons"][0]
+left, right = st.columns([2, 1])
+with left:
+    fig = px.line(curve, x="delta", y="robustness", markers=True,
+                  labels={"delta": "Maximum change per place (±, share of its points)",
+                          "robustness": f"Robustness of {row['champion_name']}'s title (%)"})
+    fig.update_xaxes(tickformat=".0%")
+    ui.percent_axis(fig)
+    fig.add_vline(x=delta, line_dash="dot", line_color=ui.GREY, annotation_text="slider")
+    ui.chart(fig, 380)
+    ui.caption("the line starts at 100% (no change = same champion, our built-in check). "
+               "The faster it drops, the more the title depended on the exact points table.")
+with right:
+    share = pd.DataFrame({"driver": list(row["title_share"]), "share of tables won": list(row["title_share"].values())})
+    share["driver"] = [ui.name_with_mark(d, d == row["champion_reference"]) for d in share["driver"]]
+    st.markdown(f"**Who wins the {k:,} tables at ±{delta:.0%}**")
+    st.dataframe(share, hide_index=True,
+                 column_config={"share of tables won": st.column_config.ProgressColumn(format="percent",
+                                                                                      min_value=0, max_value=1)})
+
+calls.show()

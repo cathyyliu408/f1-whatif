@@ -1,0 +1,41 @@
+"""F1 What-If dashboard (Streamlit). Start the API first (`make api`), then `make dashboard`.
+
+This file only sets up the page list; each page is a file in dashboard/views/
+(not "pages/": Streamlit would treat that folder as a second, automatic page list).
+All data comes from the API through api_client.py.
+"""
+
+import streamlit as st
+
+import api_client
+
+st.set_page_config(page_title="F1 What-If Simulator", page_icon="🏁", layout="wide")
+
+pages = {
+    "The data": [
+        st.Page("views/1_overview.py", title="Overview", icon="🏁", url_path="overview", default=True),
+        st.Page("views/2_pipeline.py", title="Pipeline", icon="🛠️", url_path="pipeline"),
+        st.Page("views/3_data_explorer.py", title="Data explorer", icon="🔎", url_path="data-explorer"),
+    ],
+    "The analyses": [
+        st.Page("views/4_rescore.py", title="What-if re-scoring", icon="🔁", url_path="rescore"),
+        st.Page("views/5_robustness.py", title="Title robustness", icon="📏", url_path="robustness"),
+        st.Page("views/6_luck.py", title="Luck simulator", icon="🎲", url_path="luck"),
+    ],
+    "Can you trust it?": [
+        st.Page("views/7_validation.py", title="Validation", icon="✅", url_path="validation"),
+        st.Page("views/8_api_docs.py", title="API docs", icon="📖", url_path="api-docs"),
+        st.Page("views/9_about.py", title="About and limitations", icon="ℹ️", url_path="about"),
+    ],
+}
+page = st.navigation(pages)
+
+with st.sidebar:
+    try:
+        api_client.health()
+        st.success(f"API connected: {api_client.API_URL}", icon="🟢")
+    except api_client.APIError:
+        st.error(f"API not reachable at {api_client.API_URL}. Start it with `make api`.", icon="🔴")
+    st.caption("BIS 634 final project · Cathy Liu & Ashley Huang · data: Jolpica-F1")
+
+page.run()

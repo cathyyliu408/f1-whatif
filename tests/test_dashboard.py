@@ -1,0 +1,119 @@
+"""Tests for the Streamlit dashboard.
+
+The dashboard talks to the API over HTTP. Here we swap its HTTP session for FastAPI's TestClient,
+so every page runs against our real API in-process: no server, no network.
+"""
+
+import re
+import sys
+from pathlib import Path
+
+import pytest
+import streamlit as st
+from fastapi.testclient import TestClient
+from streamlit.testing.v1 import AppTest
+
+from api.main import app
+from f1whatif import db
+
+DASHBOARD = Path(__file__).resolve().parents[1] / "dashboard"
+sys.path.insert(0, str(DASHBOARD))          # the pages import api_client and ui from dashboard/
+import api_client  # noqa: E402
+
+PAGES = sorted((DASHBOARD / "views").glob("*.py"))
+
+
+class InProcess(TestClient):
+    """FastAPI's TestClient, ignoring the timeout argument that real HTTP calls need."""
+
+    def __init__(self):
+        super().__init__(app)
+
+    def get(self, url, timeout=None, **kwargs):
+        return super().get(url, **kwargs)
+
+    def post(self, url, timeout=None, **kwargs):
+        return super().post(url, **kwargs)
+
+
+@pytest.fixture
+def api(monkeypatch):
+    if not db.db_path().exists():
+        pytest.skip("data/f1.sqlite not found; run `make data` first")
+    monkeypatch.setattr(api_client, "_http", InProcess())
+    st.cache_data.clear()
+    yield
+    st.cache_data.clear()
+
+
+# ---------------------------------------------------------------------------
+# api_client
+# ---------------------------------------------------------------------------
+def test_url_for_builds_query_strings():
+    assert api_client.url_for("/health") == f"{api_client.API_URL}/health"
+    url = api_client.url_for("/analysis/montecarlo", {"season": 2008, "luck": ["mechanical", "collision"],
+                                                      "curve": True, "driver": None})
+    assert url.endswith("/analysis/montecarlo?season=2008&luck=mechanical&luck=collision&curve=true")
+
+
+def test_client_returns_data_and_url(api):
+    data, url = api_client.rescore(2008, "p1991_2002")
+    assert data["champion_new"] == "massa"
+    assert url.endswith("/analysis/rescore?season=2008&rules=p1991_2002&quirks=true")
+
+
+def test_client_turns_api_errors_into_messages(api):
+    with pytest.raises(api_client.APIError) as error:
+        api_client.montecarlo(1988)
+    assert error.value.status == 400 and "1991" in error.value.message
+    with pytest.raises(api_client.APIError) as error:
+        api_client.rescore_custom(2008, (1, 5))                 # increasing points: rejected with 422
+    assert error.value.status == 422
+
+
+def test_client_explains_when_the_api_is_down(monkeypatch):
+    monkeypatch.setattr(api_client, "API_URL", "http://127.0.0.1:9")        # nothing listens on port 9
+    with pytest.raises(api_client.APIError) as error:
+        api_client.health()
+    assert "make api" in error.value.message
+
+
+def test_all_results_follows_pages(api):
+    first, _ = api_client.results(limit=1)
+    rows, urls = api_client.all_results()                      # every season: 1,000 rows per page
+    assert len(rows) == first["total"] and len(urls) == -(-first["total"] // 1000)
+
+
+# ---------------------------------------------------------------------------
+# Requirement: the dashboard only uses the API
+# ---------------------------------------------------------------------------
+def test_dashboard_never_imports_analysis_code_or_the_database():
+    for file in DASHBOARD.rglob("*.py"):
+        code = file.read_text()
+        assert not re.search(r"^\s*(from|import)\s+(f1whatif|api\b|sqlite3)", code, re.M), file.name
+
+
+# ---------------------------------------------------------------------------
+# Every page runs without errors and lists the API calls it used
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize("page", PAGES, ids=[p.stem for p in PAGES])
+def test_page_runs(api, page):
+    at = AppTest.from_file(str(page), default_timeout=60).run()
+    assert not at.exception, at.exception
+    assert not at.error, [e.value for e in at.error]
+    if page.stem != "9_about":                                  # the About page is static text
+        assert any("API calls used" in e.label for e in at.expander)
+
+
+def test_luck_page_default_is_2008(api):
+    at = AppTest.from_file(str(DASHBOARD / "views" / "6_luck.py"), default_timeout=60).run()
+    labels = [m.label for m in at.metric]
+    assert any("Lewis Hamilton" in label for label in labels)
+    assert at.metric[0].value == "18.4%"
+
+
+def test_rescore_page_shows_error_for_bad_custom_points(api):
+    at = AppTest.from_file(str(DASHBOARD / "views" / "4_rescore.py"), default_timeout=60).run()
+    at.radio(key="rescore_mode").set_value("Make your own").run()
+    at.text_input(key="rescore_points").set_value("1, 5, 10").run()
+    assert at.error and "422" in at.error[0].value                # increasing table: the API says no
