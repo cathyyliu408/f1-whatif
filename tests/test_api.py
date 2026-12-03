@@ -152,3 +152,8 @@ def test_convergence_uses_the_selected_settings():
     mc = client.get("/analysis/montecarlo", params={"season": 2008}).json()
     hamilton = next(d for d in default["drivers"] if d["driver_id"] == "hamilton")
     assert hamilton["estimates"][-1] == mc["luck_index"]     # last point = the answer at n = 10,000
+
+
+def test_luck_other_does_not_reroll_disqualifications():
+    body = client.get("/analysis/montecarlo", params={"season": 2024, "luck": "other", "n": 100}).json()
+    assert all(r["status"] not in ("Disqualified", "Excluded", "Underweight") for r in body["rerolls"])
