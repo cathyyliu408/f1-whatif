@@ -1,5 +1,9 @@
 export PYTHONPATH := src:.
 
+# These are command names, not files. Without this line, `make data` does nothing
+# because a folder called data/ already exists.
+.PHONY: data api dashboard test
+
 data:
 	python -m f1whatif.acquire && python -m f1whatif.clean
 
