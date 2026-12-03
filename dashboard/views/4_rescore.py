@@ -69,8 +69,9 @@ fig = px.line(cum, x="round", y="cumulative_points", color="driver", markers=Tru
               category_orders={"driver": order}, color_discrete_map=ui.driver_colors(order),
               labels={"round": "Race (round number)", "cumulative_points": "Points so far",
                       "driver": "Driver", "race_name": "Race"})
+ui.finish_line(fig, cum["round"].max())
 ui.chart(fig, 460)
-ui.caption("where the lines cross is where the lead changed; the gap at the right edge decides the title. "
+ui.caption("where the lines cross is where the lead changed; the gap at the finish (🏁) decides the title. "
            "The real champion is marked ★.")
 
 # Standings, new vs official
