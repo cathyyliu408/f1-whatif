@@ -1,0 +1,16 @@
+# Render Blueprint: hosts the API (FastAPI) as a free web service.
+# Render reads this file when you choose New > Blueprint and pick this repository.
+# The database (data/f1.sqlite, with the precomputed Monte Carlo results) is in the repo,
+# so nothing is downloaded at deploy time. The API only reads it.
+services:
+  - type: web
+    name: f1-whatif-api
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn api.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    autoDeployTrigger: commit        # redeploy whenever main changes
+    envVars:
+      - key: PYTHONPATH              # same as the Makefile: our package is in src/
+        value: src:.

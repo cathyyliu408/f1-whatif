@@ -7,6 +7,10 @@ simulate away mechanical failures to see how much luck decided each title.
 Stack: Python, SQLite, FastAPI (API), Streamlit (dashboard), pytest (tests).
 Data: [Jolpica-F1](https://github.com/jolpica/jolpica-f1) (CC BY-NC-SA 4.0).
 
+## Live site
+Hosting setup is in [docs/deploy.md](docs/deploy.md) (API on Render, dashboard on Streamlit Community Cloud).
+URLs: to be added after the first deploy.
+
 ## Setup
     python3 -m venv .venv
     source .venv/bin/activate        # Windows: .venv\Scripts\activate
@@ -55,7 +59,8 @@ API URLs it used in an expander at the bottom.
 | API docs | copyable example requests, and a "try it" button |
 | About and limitations | assumptions, data limits, credits |
 
-To point the dashboard at an API running somewhere else: `API_URL=https://... make dashboard`.
+To point the dashboard at an API running somewhere else: `API_URL=https://... make dashboard`
+(the hosted dashboard sets `API_URL` in its Streamlit secrets instead).
 
 ## Data
 Source: every Formula 1 race result 1950–2025 from the Jolpica-F1 API.

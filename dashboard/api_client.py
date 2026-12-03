@@ -4,8 +4,10 @@ The dashboard never imports the analysis code (src/) or opens the database.
 Every function here calls one API route and returns (data, url), so each page
 can show the exact URL it used.
 
-Where the API lives: the API_URL environment variable (default
-http://localhost:8000). For a hosted dashboard, set API_URL to the hosted API.
+Where the API lives (first one found):
+  1. the API_URL environment variable, e.g. `API_URL=https://... make dashboard`
+  2. API_URL in Streamlit secrets (how the hosted dashboard on Streamlit Community Cloud is set up)
+  3. http://localhost:8000 (`make api` on your own computer)
 
 Answers are cached for an hour (st.cache_data), so moving between pages or
 changing a widget back does not repeat the same request. Errors are not cached.
@@ -17,8 +19,21 @@ from urllib.parse import urlencode
 import requests
 import streamlit as st
 
-API_URL = os.environ.get("API_URL", "http://localhost:8000").rstrip("/")
-TIMEOUT = 120          # seconds; a live Monte Carlo run takes well under one
+LOCAL_API = "http://localhost:8000"
+
+
+def find_api_url():
+    url = os.environ.get("API_URL")
+    if not url:
+        try:
+            url = st.secrets.get("API_URL")
+        except Exception:          # no secrets file at all (normal on your own computer)
+            url = None
+    return (url or LOCAL_API).rstrip("/")
+
+
+API_URL = find_api_url()
+TIMEOUT = 120          # seconds; enough for the free hosted API to wake up (about a minute)
 CACHE_SECONDS = 3600
 
 _http = requests.Session()   # tests swap this for FastAPI's TestClient (no network needed)
@@ -53,8 +68,9 @@ def _send(method, url, body=None):
         else:
             response = _http.post(url, json=body, timeout=TIMEOUT)
     except requests.RequestException:
-        raise APIError(f"Can't reach the API at {API_URL}. Start it in another terminal with `make api`, "
-                       f"or set API_URL to where it runs.", url)
+        hint = ("Start it in another terminal with `make api`, or set API_URL to where it runs."
+                if API_URL == LOCAL_API else "The hosted API may be down; try again in a minute.")
+        raise APIError(f"Can't reach the API at {API_URL}. {hint}", url)
     if response.status_code >= 400:
         try:
             detail = response.json().get("detail", response.text)
