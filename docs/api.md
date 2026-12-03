@@ -5,6 +5,15 @@ Interactive documentation, generated from the code: <http://localhost:8000/docs>
 
 Every response is JSON. The dashboard gets all its data from these routes.
 
+## Speed: saved answers
+
+Three routes re-score every season: `/validate` (no season), `/analysis/flips` and `/analysis/robustness`
+(no season). Their answers for the settings the dashboard uses (every points system with and without
+half-points races; robustness with the real rules, k = 1000, seed 42, delta = 0, 0.05, …, 0.5) are saved in
+the database by `make precompute`, like the default Monte Carlo results. Any other setting is computed the
+first time and remembered until the API restarts. A saved answer is used only if it was computed on the
+current data (`data_version`), and it is identical to a freshly computed one (tested).
+
 ## Errors (all routes)
 
 | Code | When | Body |
