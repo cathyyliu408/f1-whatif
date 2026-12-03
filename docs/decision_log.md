@@ -263,3 +263,7 @@ We gave a second AI tool (OpenAI Codex) a written brief of the project and asked
 - Also changed, found while fixing item 1: `data_version` now includes a cleaning-rules version number (`CLEANING_VERSION` in clean.py), so changing a cleaning rule invalidates saved answers even when the raw files are the same.
 - Not changed here: the design document, screenshots and author contribution statement (Codex marked them missing; they are Phase 7), and the scalability write-up for the design document.
 - TODO(us): what this review taught us (e.g. that 35/35 validation could not catch item 1, because those places never score under real rules).
+
+### 2026-12-03 — Dashboard: chequered finish on the title-race chart
+- What we did: a chequered strip (and a "🏁 Finish" label) just after the last race on the re-scoring page's cumulative-points chart (`ui.finish_line`).
+- Why it is acceptable: it is decoration only. It encodes no data and sits to the right of the last points, so it never hides a line; it also points the eye to where the title is decided (the gap at the finish). We decided against a racing-car mouse cursor (it makes it unclear where you are pointing on a chart) and against restyling the charts themselves, which keep the colour-blind-safe palette.

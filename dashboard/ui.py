@@ -116,6 +116,24 @@ def driver_colors(labels):
     return {label: ORANGE if label.endswith(CHAMPION_MARK) else next(others) for label in labels}
 
 
+def finish_line(fig, last_x, rows=12, cols=3):
+    """Decoration only: a chequered strip just after the last race, like a finish line.
+    It sits beside the data (never on top of it) and encodes nothing."""
+    left, width = last_x + 0.35, 0.6                # in x units (rounds), right of the last points
+    square = width / cols
+    for row in range(rows):
+        for col in range(cols):
+            fig.add_shape(type="rect", xref="x", yref="paper", layer="below", line_width=0,
+                          x0=left + col * square, x1=left + (col + 1) * square,
+                          y0=row / rows, y1=(row + 1) / rows,
+                          fillcolor=LIGHT if (row + col) % 2 == 0 else ASPHALT)
+    fig.add_shape(type="rect", xref="x", yref="paper", layer="below", line=dict(color=LIGHT, width=1),
+                  x0=left, x1=left + width, y0=0, y1=1)          # outline, so the dark squares show
+    fig.add_annotation(x=left + width / 2, y=1.0, xref="x", yref="paper", yanchor="bottom",
+                       text="🏁 Finish", showarrow=False, font=dict(size=12))
+    fig.update_xaxes(range=[0.5, left + width + 0.2])
+
+
 def percent_axis(fig, axis="y", title=None):
     update = dict(tickformat=".0%", range=[0, 1.05])
     if title:
