@@ -76,9 +76,12 @@ decision log.
   in about a minute (the dashboard shows "Connecting to the API..."). Streamlit Cloud also puts unused
   apps to sleep; a visitor clicks a button to wake it. **Before the defense or a demo, open the site a few
   minutes early.**
-- **The first visit to some pages is slow** on the free API (a tenth of a CPU): the flip grid on the
-  re-scoring page computes every season under 5 points systems and can take 20–30 seconds the first time.
-  After that the dashboard keeps answers for an hour.
+- **Slow "every season" answers are saved in advance.** The free API has a tenth of a CPU, so validation,
+  the flip grid and the all-season robustness chart took 6–15 s each. `make precompute` now saves them
+  (every points system, every robustness slider position) in the database, so they come back at once.
+  Other settings are computed the first time (a few seconds online) and then remembered.
+  After changing the data, run `make precompute` before committing `data/f1.sqlite`
+  (a test fails if you forget).
 - **Updating the site:** push to `main` and both redeploy by themselves (e.g. after adding the 2026
   season: run `make data`, commit `data/f1.sqlite`, merge).
 - **Nothing secret is involved.** The API is read-only, and `API_URL` is just an address. Don't put

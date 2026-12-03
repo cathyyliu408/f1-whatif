@@ -12,6 +12,7 @@ def test_packages_import():
     import f1whatif.clean
     import f1whatif.db
     import f1whatif.rules
+    import f1whatif.saved
     import f1whatif.scoring
     import f1whatif.validation
     import api.main

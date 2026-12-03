@@ -5,11 +5,12 @@ export PYTHONPATH := src:.
 .PHONY: data precompute api dashboard test
 
 data:
-	python -m f1whatif.acquire && python -m f1whatif.clean && python -m f1whatif.analyses.montecarlo
+	python -m f1whatif.acquire && python -m f1whatif.clean && python -m f1whatif.analyses.montecarlo && python -m f1whatif.saved
 
-# Save the default Monte Carlo results (1991 on) into the mc_cache table, so the API answers instantly.
+# Save the default answers (Monte Carlo 1991 on; validation, flips, robustness) into the mc_cache table,
+# so the API answers instantly even on the slow free hosting.
 precompute:
-	python -m f1whatif.analyses.montecarlo
+	python -m f1whatif.analyses.montecarlo && python -m f1whatif.saved
 
 api:
 	uvicorn api.main:app --reload --port 8000

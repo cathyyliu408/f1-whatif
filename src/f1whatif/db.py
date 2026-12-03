@@ -154,7 +154,7 @@ SCHEMA_DOCS = {
         "step": "Cleaning step", "table_name": "Table affected", "rows_before": "Rows before the step",
         "rows_after": "Rows after the step", "note": "What the step did", "run_at": "When the database was built (UTC)",
     }),
-    "mc_cache": ("Saved Monte Carlo / robustness results (filled in Phase 5).", {
+    "mc_cache": ("Saved answers for default settings: Monte Carlo, validation, flips, robustness (`make precompute`).", {
         "key": "Cache key (analysis + parameters)", "data_version": "Data fingerprint the result was computed on",
         "params_json": "Parameters", "result_json": "Result", "created_at": "When computed",
     }),

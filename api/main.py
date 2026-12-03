@@ -23,7 +23,7 @@ from typing import Any, Literal
 from fastapi import Depends, FastAPI, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from f1whatif import db, rules, validation
+from f1whatif import db, rules, saved, validation
 from f1whatif.analyses import rescore as rescore_analysis
 from f1whatif.analyses import montecarlo as montecarlo_analysis
 from f1whatif.analyses import robustness as robustness_analysis
@@ -255,14 +255,8 @@ def validate(
             raise HTTPException(
                 400, f"Validation covers {first} onward. Before {first}, dropped scores and shared drives "
                      f"are not modelled, so {season} is re-scored only approximately.")
-        seasons = [season]
-    else:
-        seasons = [s for s in all_seasons(conn) if s >= first]
-
-    reports = [validation.compare_season(conn, s) for s in seasons]
-    matching = sum(r["match"] for r in reports)
-    return {"seasons_checked": len(reports), "seasons_matching": matching,
-            "all_match": matching == len(reports), "seasons": reports}
+        return saved.validation_report(conn, [season])
+    return saved.answer(conn, "validate")            # every season: saved in advance (see saved.py)
 
 
 # ---------------------------------------------------------------------------
@@ -369,12 +363,7 @@ def flips(
 ):
     """Re-score every season under one points system and list where the champion changes.
     `flips_count_exact` counts only 1991 onward (earlier seasons are approximate)."""
-    rows = rescore_analysis.flips(conn, lambda s: rules.get_rules(rules_name, s), quirks)
-    changed = [r for r in rows if r["champion_changed"]]
-    return {"rules": rules_name, "quirks": quirks, "seasons_checked": len(rows),
-            "flips_count": len(changed),
-            "flips_count_exact": sum(not r["approximate"] for r in changed),
-            "seasons": rows}
+    return saved.answer(conn, "flips", rules_name=rules_name, quirks=quirks)   # saved in advance (see saved.py)
 
 
 # ---------------------------------------------------------------------------
@@ -423,12 +412,11 @@ def robustness(
         raise HTTPException(400, "curve=true needs a season, e.g. /analysis/robustness?season=2008&curve=true")
     if season is not None:
         check_season(conn, season)
-        seasons = [season]
+        rows = [robustness_analysis.season_robustness(conn, season, rules.get_rules(rules_name, season),
+                                                      delta, k, seed, quirks)]
     else:
-        seasons = all_seasons(conn)
-
-    rows = [robustness_analysis.season_robustness(conn, s, rules.get_rules(rules_name, s), delta, k, seed, quirks)
-            for s in seasons]
+        # Every season: the dashboard's settings are saved in advance; others are remembered (see saved.py).
+        rows = saved.answer(conn, "robustness", rules_name=rules_name, delta=delta, k=k, seed=seed, quirks=quirks)
     curve_points = None
     if curve:
         curve_points = robustness_analysis.robustness_curve(conn, season, rules.get_rules(rules_name, season),

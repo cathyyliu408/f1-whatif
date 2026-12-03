@@ -19,6 +19,7 @@ c1, c2, c3 = st.columns([2, 1, 1])
 with c1:
     delta = st.slider("How much each place's points may change (±)", 0.0, 0.5, 0.2, 0.05, format="%.2f",
                       key="rob_delta", help="0.2 = each place's points multiplied by a random number from 0.8 to 1.2.")
+    delta = round(delta, 2)    # 0.15, not 0.15000000000000002, so the API finds its saved answer
 with c2:
     k = st.select_slider("Random tables per season", [200, 500, 1000, 2000, 5000], 1000, key="rob_k")
 with c3:
