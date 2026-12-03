@@ -9,7 +9,10 @@ Data: [Jolpica-F1](https://github.com/jolpica/jolpica-f1) (CC BY-NC-SA 4.0).
 
 ## Live site
 Hosting setup is in [docs/deploy.md](docs/deploy.md) (API on Render, dashboard on Streamlit Community Cloud).
-URLs: to be added after the first deploy.
+- Dashboard: https://f1-whatif-bis634.streamlit.app
+- API: https://f1-whatif-api.onrender.com (interactive docs at [/docs](https://f1-whatif-api.onrender.com/docs))
+
+Both run on free plans that sleep when unused: the first visit can take about a minute to wake up.
 
 ## Setup
     python3 -m venv .venv
