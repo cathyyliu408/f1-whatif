@@ -93,7 +93,7 @@ GET /pipeline
   "seasons": "1950-2025",
   "row_counts": {"seasons": 76, "races": 1149, "results": 25873, "sprint_results": 480,
                  "statuses": 136, "race_flags": 7, "official_standings": 3106,
-                 "cleaning_log": 9, "mc_cache": 0, "meta": 3},
+                 "cleaning_log": 9, "mc_cache": 35, "meta": 3},
   "cleaning_log": [
     {"step": "flatten + type", "table_name": "results", "rows_before": 25873, "rows_after": 25873,
      "note": "one row per driver per race; numbers cast from text"},
@@ -462,9 +462,119 @@ GET /analysis/robustness?curve=true
 
 ---
 
-## Analysis routes still to come
+## GET /analysis/montecarlo
 
-| Method | Route | Phase |
-|---|---|---|
-| GET | `/analysis/montecarlo` | 5c |
-| GET | `/analysis/montecarlo/convergence` | 5c |
+**Analysis 3.** The luck simulator: if cars had not broken down, who would have won the title?
+Seasons from 1991 on only.
+
+One simulated season: every result lost to bad luck (driver not classified, status category in `luck`)
+gets a finishing position instead: a random draw from the positions that driver actually finished in that
+season (`method=bootstrap`), or the middle one of them (`method=median`). A driver with fewer than 3
+finishes also uses their teammate's. The driver is put in at that position and everyone at or below it
+moves down one place (several in one race: one at a time, in random order). The real fastest-lap holder
+keeps the bonus if their new place still qualifies. Then the season is scored with `rules`.
+This is repeated `n` times.
+
+- `probability` = share of simulations the driver won; `ci_low`/`ci_high` = 95% interval
+  (p ± 1.96·√(p(1−p)/n), clipped to 0–1). At n = 10,000 it is at most ±1 percentage point.
+- `points_lost_to_bad_luck` = mean simulated points − actual points (negative = the driver lost points
+  because re-rolled rivals were put in ahead of them).
+- `luck_index` = the real champion's probability. Low = a lucky title.
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `season` | int, required | — | Season, 1991 or later |
+| `rules` | preset name | `official` | Points system for scoring each simulation |
+| `luck` | list | `mechanical` | What counts as bad luck: `mechanical`, `collision`, `driver_error`, `other`, or `none`. Repeat to combine: `luck=mechanical&luck=collision` |
+| `method` | `bootstrap` / `median` | `bootstrap` | Random draw from the driver's own finishes, or their middle finish |
+| `n` | int 100–20000 | 10000 | Number of simulated seasons |
+| `seed` | int | 42 | Random seed: the same seed always gives the same answer |
+
+Response: `season`, `rules`, `luck`, `method`, `n`, `seed`, `champion_official`, `champion_official_name`,
+`luck_index`, `rerolled_results` (how many results were re-rolled), `rerolled_with_teammate`,
+`not_rerolled` (bad-luck results with no finishes to draw from), `rerolls` (list of `round`, `driver_id`,
+`status`), `drivers` (list, most likely champion first: `driver_id`, `driver_name`, `probability`, `ci_low`,
+`ci_high`, `actual_points`, `mean_points`, `points_lost_to_bad_luck`, `rerolled_results`),
+`histogram` (final points of the two most likely champions: `bin_edges`, `counts` per driver,
+`actual_points` per driver) and `from_cache`.
+
+The default settings for every season from 1991 on are precomputed (`make precompute`) and come back
+instantly with `from_cache: true`. Anything else runs live: one season at n = 10,000 takes about 0.1 s.
+
+Built-in check: `luck=none` gives the real champion probability 1.0 in every season.
+
+Errors: 400 season before 1991; 404 unknown season; 422 missing season, `n` outside 100–20000,
+or an unknown `luck`, `method` or `rules`.
+
+```
+GET /analysis/montecarlo?season=2008
+```
+Abridged (`rerolls`, `drivers` and the histogram are cut short):
+```json
+{
+  "season": 2008, "rules": "official", "luck": ["mechanical"], "method": "bootstrap",
+  "n": 10000, "seed": 42,
+  "champion_official": "hamilton", "champion_official_name": "Lewis Hamilton",
+  "luck_index": 0.1839,
+  "rerolled_results": 30, "rerolled_with_teammate": 1, "not_rerolled": 0,
+  "rerolls": [{"round": 1, "driver_id": "sato", "status": "Transmission"}, ...],
+  "drivers": [
+    {"driver_id": "massa", "driver_name": "Felipe Massa", "probability": 0.8161,
+     "ci_low": 0.8085, "ci_high": 0.8237, "actual_points": 97.0, "mean_points": 100.3,
+     "points_lost_to_bad_luck": 3.3, "rerolled_results": 1},
+    {"driver_id": "hamilton", "driver_name": "Lewis Hamilton", "probability": 0.1839,
+     "ci_low": 0.1763, "ci_high": 0.1915, "actual_points": 98.0, "mean_points": 95.18,
+     "points_lost_to_bad_luck": -2.82, "rerolled_results": 0},
+    ...
+  ],
+  "histogram": {
+    "bin_edges": [87.0, 88.0, 89.0, ...],
+    "counts": {"massa": [0, 6, 8, ...], "hamilton": [1, 4, 19, ...]},
+    "actual_points": {"massa": 97.0, "hamilton": 98.0}
+  },
+  "from_cache": true
+}
+```
+Massa's one re-rolled result is his engine failure in Australia (round 1). Giving him a typical finish
+there makes him champion in 82% of simulations: he lost the 2008 title by 1 point, so almost any
+extra finish is enough. (Massa's famous Hungary engine failure is not re-rolled: he was still classified 17th.)
+
+```
+GET /analysis/montecarlo?season=1988
+```
+```json
+{"detail": "The luck simulator covers 1991 onwards: before that our scoring is approximate and mechanical failures were far more common."}
+```
+(status 400)
+
+---
+
+## GET /analysis/montecarlo/convergence
+
+Do we run enough simulations? One run of 10,000 simulations (default settings); the estimated title
+probability after the first 100, 200, 500, 1,000, 2,000, 5,000 and 10,000 of them, for the (up to 3)
+drivers who win most often. The lines should flatten out: from 5,000 to 10,000 no estimate moves by
+1 percentage point or more, in any season (tested).
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `season` | int, required | — | Season, 1991 or later |
+| `seed` | int | 42 | Random seed |
+
+Errors: as for `/analysis/montecarlo`.
+
+```
+GET /analysis/montecarlo/convergence?season=2008
+```
+```json
+{
+  "season": 2008, "seed": 42,
+  "ns": [100, 200, 500, 1000, 2000, 5000, 10000],
+  "drivers": [
+    {"driver_id": "massa", "driver_name": "Felipe Massa",
+     "estimates": [0.89, 0.84, 0.826, 0.819, 0.817, 0.8154, 0.8161]},
+    {"driver_id": "hamilton", "driver_name": "Lewis Hamilton",
+     "estimates": [0.11, 0.16, 0.174, 0.181, 0.183, 0.1846, 0.1839]}
+  ]
+}
+```

@@ -25,6 +25,7 @@ from pydantic import BaseModel, Field
 
 from f1whatif import db, rules, validation
 from f1whatif.analyses import rescore as rescore_analysis
+from f1whatif.analyses import montecarlo as montecarlo_analysis
 from f1whatif.analyses import robustness as robustness_analysis
 
 # The names a user may pass as ?rules=... ; anything else is rejected with 422.
@@ -434,3 +435,109 @@ def robustness(
                                                             k, seed, quirks)
     return {"rules": rules_name, "quirks": quirks, "delta": delta, "k": k, "seed": seed,
             "seasons": rows, "curve": curve_points}
+
+
+# ---------------------------------------------------------------------------
+# Analysis 3: Monte Carlo luck simulator
+# ---------------------------------------------------------------------------
+# What may count as bad luck (?luck=... can be repeated). "none" = nothing is re-rolled.
+LuckName = Literal["mechanical", "collision", "driver_error", "other", "none"]
+MethodName = Literal["bootstrap", "median"]
+
+
+class DriverProbability(BaseModel):
+    driver_id: str
+    driver_name: str
+    probability: float
+    ci_low: float
+    ci_high: float
+    actual_points: float
+    mean_points: float
+    points_lost_to_bad_luck: float
+    rerolled_results: int
+
+
+class Reroll(BaseModel):
+    round: int
+    driver_id: str
+    status: str
+
+
+class Histogram(BaseModel):
+    bin_edges: list[float]
+    counts: dict[str, list[int]]
+    actual_points: dict[str, float]
+
+
+class MonteCarloResult(BaseModel):
+    season: int
+    rules: str
+    luck: list[str]
+    method: str
+    n: int
+    seed: int
+    champion_official: str
+    champion_official_name: str
+    luck_index: float
+    rerolled_results: int
+    rerolled_with_teammate: int
+    not_rerolled: int
+    rerolls: list[Reroll]
+    drivers: list[DriverProbability]
+    histogram: Histogram
+    from_cache: bool
+
+
+class ConvergenceDriver(BaseModel):
+    driver_id: str
+    driver_name: str
+    estimates: list[float]
+
+
+class ConvergenceResult(BaseModel):
+    season: int
+    seed: int
+    ns: list[int]
+    drivers: list[ConvergenceDriver]
+
+
+def check_montecarlo_season(conn, season):
+    check_season(conn, season)                                     # 404 if unknown
+    try:
+        montecarlo_analysis.check_season(conn, season)             # 400 if before 1991
+    except montecarlo_analysis.OutOfScope as e:
+        raise HTTPException(400, str(e))
+
+
+@app.get("/analysis/montecarlo", response_model=MonteCarloResult, tags=["analysis"])
+def montecarlo(
+    season: int = Query(..., description="Season, 1991 or later"),
+    rules_name: RulesName = Query("official", alias="rules", description="Points system used to score each simulation"),
+    luck: list[LuckName] = Query(["mechanical"], description="What counts as bad luck (repeat to combine, "
+                                                                  "e.g. luck=mechanical&luck=collision; 'none' = nothing)"),
+    method: MethodName = Query("bootstrap", description="bootstrap = random draw from the driver's own finishes; "
+                                                         "median = their middle finish"),
+    n: int = Query(10000, ge=100, le=20000, description="Number of simulated seasons"),
+    seed: int = Query(42, description="Random seed (same seed = same result)"),
+    conn=Depends(get_conn),
+):
+    """If cars had not broken down, who would have won? Each result lost to bad luck (not classified,
+    status in `luck`) is replaced by a finish drawn from that driver's own finishes that season
+    (fewer than 3: the teammate's too); everyone behind moves down one place. Repeated n times.
+    luck_index = the real champion's share of simulated titles. The default settings are precomputed
+    (`make precompute`), so they return instantly with from_cache = true."""
+    check_montecarlo_season(conn, season)
+    chosen = sorted(set(luck) - {"none"})
+    return montecarlo_analysis.simulate_cached(conn, season, rules_name, chosen, method, n, seed)
+
+
+@app.get("/analysis/montecarlo/convergence", response_model=ConvergenceResult, tags=["analysis"])
+def montecarlo_convergence(
+    season: int = Query(..., description="Season, 1991 or later"),
+    seed: int = Query(42, description="Random seed"),
+    conn=Depends(get_conn),
+):
+    """Do we run enough simulations? The title probability of the top 3 drivers after the first
+    100, 200, 500, ..., 10,000 simulations of one run (default settings). The lines should flatten out."""
+    check_montecarlo_season(conn, season)
+    return montecarlo_analysis.convergence(conn, season, seed)
