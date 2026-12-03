@@ -155,3 +155,39 @@ Template:
 - Most fragile: 2007 Räikkönen 56% (Hamilton 30%, Alonso 14%), 2003 Schumacher 57%, 2012 Vettel 59%, 2025 Norris 62%, 1994 Schumacher 65%, 2008 Hamilton 72%.
 - 2008 curve: 99% at ±5%, 87% at ±10%, 72% at ±20%, 54% at ±50%: even small changes to the table put Hamilton's title at risk.
 - TODO(us): what this says about which titles were "deserved", and anything that surprised us.
+
+### 2026-12-04 — Analysis 3: what a re-rolled result is drawn from
+- What we did: a result lost to bad luck gets a finishing position drawn at random from the positions the same driver actually finished in that season (bootstrap). Drivers with fewer than 3 finishes also use their teammate's finishes. Option `method=median`: always their middle finish.
+- Alternative considered: their grid position; a distribution fitted to all drivers; the position they were running in when they retired (not in our data).
+- What it costs: it assumes the lost race would have gone like a typical race for that driver that season, ignoring the circuit and how the race was going. Three finishes is a judgment call for "enough".
+- Why it is acceptable: it uses real form from the same season and the same car, needs no invented distribution, and the teammate fallback covers drivers who retired almost every race.
+
+### 2026-12-04 — Analysis 3: insert and shift
+- What we did: the re-rolled driver is put in at the drawn place and everyone at or below moves down one. With several re-rolled drivers in one race, they are put in one at a time in random order. The real fastest-lap holder keeps the bonus if their new place still qualifies.
+- Alternative considered: giving the driver the points for that place without moving anyone (two drivers would score for the same place).
+- What it costs: a rival who really finished ahead keeps that place only if the draw is lower; the rest of the field is assumed to keep its order.
+- Why it is acceptable: every race result stays a valid order (one driver per place), so the normal scoring code applies unchanged. A test with a 4-race made-up season checks the result by hand.
+
+### 2026-12-04 — Analysis 3: only unclassified results are re-rolled
+- What we did: a result is re-rolled only if the driver was NOT classified and the status category is in `luck` (default: mechanical).
+- What it costs: 181 results from 1991 on are classified but mechanical (the driver retired near the end and still counted as finishing), e.g. Massa's engine failure 3 laps from the end in Hungary 2008, classified 17th. These keep their real place.
+- Why it is acceptable: a classified result already earned its real points; deciding how much better it "should" have been would need lap data we don't have.
+- Data limit: 2023–2025 record almost every retirement as just "Retired" (category other), so with the default settings 2023 has 1 re-rolled result and 2024–2025 have none. Their luck index of 1.0 says nothing about luck. We report `rerolled_results` with every answer so this is visible.
+
+### 2026-12-04 — Analysis 3: speed and the cache
+- What we did: all N simulations are run at once with NumPy arrays of shape (N, drivers in the race), one race at a time; ties for the title are broken by countback only in the few simulations that need it. The default results (official rules, mechanical, bootstrap, N = 10,000, seed 42) for 1991–2025 are saved in the mc_cache table by `make precompute` (also part of `make data`), keyed by the parameters and the data_version.
+- Alternative considered: a Python loop over simulations (score_season() 10,000 times: minutes per season); caching every new request into the database (the plan said: run custom settings live with N = 2,000 and cache them).
+- What it costs: the committed database grows by about 0.4 MB; a cached result is only used if data_version still matches (after `make data` the cache is rebuilt).
+- Why it is acceptable: one season at N = 10,000 takes about 0.1 s live, so custom settings need neither a smaller N nor a cache. The API never writes to the database, so running it never changes the committed f1.sqlite. Precomputing all 35 seasons takes about 6 s.
+
+### 2026-12-04 — Analysis 3: checks
+- `luck=none` (nothing re-rolled) gives the real champion 100% in every season, and every simulation then equals score_season() exactly for every preset.
+- Five seeds give overlapping 95% intervals (2008).
+- From N = 5,000 to N = 10,000 no estimate moves by 1 percentage point or more, in any season.
+- Known case: Hamilton's 2016 Malaysia engine failure is re-rolled and gives him about 17 points back.
+
+### 2026-12-04 — Analysis 3: results found (default settings, N = 10,000, seed 42)
+- Luckiest titles (real champion's probability): 2016 Rosberg 4% (Hamilton 96%), 2003 Schumacher 9% (Räikkönen 49%, Montoya 42%), 2008 Hamilton 18% (Massa 82%), 2009 Button 30% (Vettel 70%), 1991 Senna 40% (Mansell 60%), 1993 Prost 64%, 1994 Schumacher 71%, 1999 Häkkinen 76%.
+- 23 of the 35 titles stay at 99% or more (17 at exactly 100%, including 2023–2025, see the data limit above).
+- 2008 is fragile in both analyses: 72% robust to the points table, 18% luck index.
+- TODO(us): which results we believe and which we don't (e.g. does 2003 really say Schumacher was lucky?), and what surprised us.
