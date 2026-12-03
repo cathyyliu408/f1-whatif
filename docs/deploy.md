@@ -2,10 +2,10 @@
 
 Two free services, one for each half:
 
-| Part | Host | Reads | URL (fill in after deploying) |
+| Part | Host | Reads | URL |
 |---|---|---|---|
-| API (FastAPI) | [Render](https://render.com), free web service | `render.yaml` | `https://....onrender.com` |
-| Dashboard (Streamlit) | [Streamlit Community Cloud](https://share.streamlit.io) | `dashboard/app.py`, `dashboard/requirements.txt` | `https://....streamlit.app` |
+| API (FastAPI) | [Render](https://render.com), free web service | `render.yaml` | https://f1-whatif-api.onrender.com |
+| Dashboard (Streamlit) | [Streamlit Community Cloud](https://share.streamlit.io) | `dashboard/app.py`, `dashboard/requirements.txt` | https://f1-whatif-bis634.streamlit.app |
 
 The dashboard finds the API through `API_URL` in its Streamlit secrets. The database is already in the
 repo (`data/f1.sqlite`, with the precomputed Monte Carlo results), so nothing is downloaded when the API
@@ -48,11 +48,11 @@ Merge `feat/hosting` into `main` (both hosts deploy from `main`).
 
 1. Go to https://share.streamlit.io → **Continue with GitHub** and allow access.
 2. **Create app** → **Deploy a public app from GitHub** (or "from a private repo" if you kept it private).
-3. Fill in:
+3. Fill in (with a private repo, use **Switch to interactive picker**; the pasted-URL form stays greyed out):
    - Repository: `cathyyliu408/f1-whatif`
    - Branch: `main`
-   - Main file path: `dashboard/app.py`
-   - App URL: something short, e.g. `f1-whatif` (if it is free)
+   - Main file path: `dashboard/app.py` (replace the default `streamlit_app.py`)
+   - App URL: something short; we used `f1-whatif-bis634`
 4. Open **Advanced settings**:
    - Python version: **3.14** if it is in the list, otherwise the newest one.
    - Secrets: paste exactly this, with your Render URL from Step 2 (no `/` at the end):
