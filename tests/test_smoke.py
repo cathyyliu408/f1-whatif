@@ -5,6 +5,7 @@ Add each new module here as we create it."""
 def test_packages_import():
     import f1whatif
     import f1whatif.analyses
+    import f1whatif.analyses.rescore
     import f1whatif.acquire
     import f1whatif.clean
     import f1whatif.db

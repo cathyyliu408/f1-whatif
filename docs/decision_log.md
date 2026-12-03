@@ -112,3 +112,24 @@ Template:
 ### 2026-12-03 — Analysis routes are added with their analyses
 - What we did: Phase 4 built the data and validation routes; each /analysis/... route is added in the Phase 5 step that writes that analysis.
 - Why: the route and the analysis it serves are reviewed together in one pull request.
+
+### 2026-12-04 — Analysis 1: how we compare re-scored and official standings
+- What we did: for each season, the new champion is compared with the official one (champion_changed), and the order of the official top 10 is compared using Kendall's tau (1 = same order, 0 = unrelated). flips() repeats this for every season under one points system.
+- Alternative considered: Spearman's rank correlation; comparing the whole table instead of the top 10.
+- What it costs: tau only looks at the official top 10, so changes further down are ignored.
+- Why it is acceptable: the title and the top places are what the question is about; positions far down are often ties between 0-point drivers, which would add noise. Kendall's tau is easy to explain: the share of pairs of drivers that stay in the same order, minus the share that swap.
+
+### 2026-12-04 — Analysis 1: Schumacher 1997 is left out of every re-scored table
+- What we did: drivers excluded from a championship (official points but no official position: only Michael Schumacher in 1997) are removed from the re-scored standings, and the response carries a note.
+- Alternative considered: keep him in, so he could "win" 1997 under another system.
+- What it costs: none of his 1997 results count toward a re-scored title.
+- Why it is acceptable: he was disqualified from the 1997 championship as a penalty; no points system would have made him champion.
+
+### 2026-12-04 — Analysis 1: results found
+- Built-in check: re-scoring 1991–2025 with the real rules never changes the champion (tau > 0.99 everywhere).
+- Titles that change hands from 1991 on: 2008 Hamilton → Massa under 1991–2002 and 1950s/1961–1990 rules (Massa had more wins); 1994 Schumacher → Hill under most other systems; 1999 Häkkinen → Irvine under the 2003–2009 and 2010 tables; 2016 Rosberg → Hamilton and 2025 Norris → Verstappen under 1991–2002 rules.
+- TODO(us): which of these surprised us, and why.
+
+### 2026-12-04 — Analysis 1: cumulative-points chart ignores dropped scores
+- What we did: the race-by-race chart adds up points as they were won; a custom best_n rule only affects final totals.
+- Why it is acceptable: no preset uses best_n; for a custom best_n the final standings are still correct, and the chart shows the season as it unfolded.
