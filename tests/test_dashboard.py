@@ -75,7 +75,17 @@ def test_client_explains_when_the_api_is_down(monkeypatch):
     monkeypatch.setattr(api_client, "API_URL", "http://127.0.0.1:9")        # nothing listens on port 9
     with pytest.raises(api_client.APIError) as error:
         api_client.health()
-    assert "make api" in error.value.message
+    assert "Can't reach the API at http://127.0.0.1:9" in error.value.message
+
+
+def test_api_url_comes_from_env_then_secrets_then_localhost(monkeypatch):
+    monkeypatch.setenv("API_URL", "https://example-api.onrender.com/")
+    assert api_client.find_api_url() == "https://example-api.onrender.com"       # trailing / removed
+    monkeypatch.delenv("API_URL")
+    monkeypatch.setattr(st, "secrets", {"API_URL": "https://from-secrets.example"})
+    assert api_client.find_api_url() == "https://from-secrets.example"
+    monkeypatch.setattr(st, "secrets", {})
+    assert api_client.find_api_url() == api_client.LOCAL_API
 
 
 def test_all_results_follows_pages(api):
