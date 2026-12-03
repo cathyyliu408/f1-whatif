@@ -137,3 +137,22 @@ def test_gap_to_leader_labels():
 def test_with_alpha():
     import ui
     assert ui.with_alpha("#0072B2", 0.15) == "rgba(0, 114, 178, 0.15)"
+
+
+@pytest.mark.parametrize("page", ["4_rescore", "5_robustness"])
+def test_pages_survive_answers_without_driver_names(api, monkeypatch, page):
+    """While the API redeploys, the dashboard can get (and cache) older answers without the name
+    fields. That crashed both pages on 2026-12-03; they must fall back to driver IDs instead."""
+    original = api_client._send
+
+    def without_names(method, url, body=None):
+        data = original(method, url, body)
+        rows = data.get("seasons") if isinstance(data, dict) else None
+        for row in rows if isinstance(rows, list) else []:          # /pipeline's "seasons" is a string
+            for key in ("champion_official_name", "champion_new_name", "driver_names"):
+                row.pop(key, None)
+        return data
+
+    monkeypatch.setattr(api_client, "_send", without_names)
+    at = AppTest.from_file(str(DASHBOARD / "views" / f"{page}.py"), default_timeout=60).run()
+    assert not at.exception, at.exception
