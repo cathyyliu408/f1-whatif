@@ -242,12 +242,149 @@ GET /validate?season=1988
 
 ---
 
-## Analysis routes (added in Phase 5)
+## GET /analysis/rescore
 
-| Method | Route | Status |
+**Analysis 1.** Re-score one season under a preset points system and compare with the official result.
+Race results are unchanged; only the points each position is worth changes.
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `season` | int (required) | none | Season to re-score |
+| `rules` | one of `official`, `p1950s`, `p1961_1990`, `p1991_2002`, `p2003_2009`, `p2010` | `official` | Points system |
+| `quirks` | bool | `true` | Apply half/double-points races (`false` = every race counts the same) |
+
+Response:
+`season` (int), `rules` (the rules used, same shape as `/rules`), `quirks` (bool),
+`approximate` (bool, true before 1991), `champion_official` (string), `champion_new` (string),
+`champion_changed` (bool), `kendall_tau_top10` (float, −1 to 1: how similar the order of the official
+top 10 is in the new table; 1 = identical), `standings_new` and `standings_official` (lists of
+`position`, `driver_id`, `driver_name`, `points`, `wins`), `notes` (list of strings, e.g. approximate
+season or excluded driver), `cumulative` (list of `round`, `race_name`, `driver_id`,
+`cumulative_points`, for the new top 5 and the official champion).
+
+Errors: 404 unknown season; 422 missing `season` or unknown `rules` name.
+
+Notes: Michael Schumacher (1997) was excluded from that championship, so he is left out of
+`standings_new` under every points system. With a preset, 2021+ seasons keep their real sprint points.
+
+```
+GET /analysis/rescore?season=2008&rules=p1991_2002
+```
+```json
+{
+  "season": 2008,
+  "rules": {"name": "p1991_2002", "points": [10.0, 6.0, 4.0, 3.0, 2.0, 1.0], "sprint_points": [],
+            "fastest_lap_bonus": 0, "fastest_lap_top": 10, "best_n": null,
+            "description": "1991-2002: 10 for a win, top 6 score"},
+  "quirks": true,
+  "approximate": false,
+  "champion_official": "hamilton",
+  "champion_new": "massa",
+  "champion_changed": true,
+  "kendall_tau_top10": 0.9111,
+  "standings_new": [
+    {"position": 1, "driver_id": "massa", "driver_name": "Felipe Massa", "points": 83.0, "wins": 6},
+    {"position": 2, "driver_id": "hamilton", "driver_name": "Lewis Hamilton", "points": 80.0, "wins": 5},
+    ...
+  ],
+  "standings_official": [
+    {"position": 1, "driver_id": "hamilton", "driver_name": "Lewis Hamilton", "points": 98.0, "wins": null},
+    {"position": 2, "driver_id": "massa", "driver_name": "Felipe Massa", "points": 97.0, "wins": null},
+    ...
+  ],
+  "notes": [],
+  "cumulative": [
+    {"round": 1, "race_name": "Australian Grand Prix", "driver_id": "massa", "cumulative_points": 0.0},
+    {"round": 1, "race_name": "Australian Grand Prix", "driver_id": "hamilton", "cumulative_points": 10.0},
+    ...
+  ]
+}
+```
+
+---
+
+## POST /analysis/rescore
+
+Same as the GET route, but with your own points system in the JSON body (e.g. from the dashboard sliders).
+
+Body:
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `season` | int (required) | none | Season to re-score |
+| `rules.points` | list of numbers (required) | none | Points for 1st, 2nd, ...: 1–20 values, none negative, never increasing |
+| `rules.sprint_points` | list of numbers | `[]` | Sprint points (empty = sprints score nothing) |
+| `rules.fastest_lap_bonus` | int ≥ 0 | 0 | Extra points for the fastest lap |
+| `rules.fastest_lap_top` | int or null | 10 | Bonus only if finishing in this top N |
+| `rules.best_n` | int ≥ 1 or null | null | Count only each driver's best N races |
+| `quirks` | bool | `true` | Apply half/double-points races |
+
+Response: same as GET. Errors: 404 unknown season; 422 invalid table, with the reason.
+
+```
+POST /analysis/rescore
+{"season": 2008, "rules": {"points": [1]}}
+```
+"Winner takes all": only wins count, so Massa (6 wins) beats Hamilton (5).
+```json
+{"season": 2008, "champion_official": "hamilton", "champion_new": "massa", "champion_changed": true,
+ "kendall_tau_top10": 0.7778, "rules": {"name": "custom", "points": [1.0], ...}, ...}
+```
+
+```
+POST /analysis/rescore
+{"season": 2008, "rules": {"points": [10, 20]}}
+```
+```json
+{"detail": "Invalid points table: points must not increase from one position to the next"}
+```
+(status 422)
+
+---
+
+## GET /analysis/flips
+
+**Analysis 1, every season at once.** Re-score all 76 seasons under one points system and report where
+the champion changes. Used for the dashboard's seasons × points-systems grid (one call per system).
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `rules` | preset name (as above) | `p2010` | Points system applied to every season |
+| `quirks` | bool | `true` | Apply half/double-points races |
+
+Response: `rules` (string), `quirks` (bool), `seasons_checked` (int), `flips_count` (int, all seasons),
+`flips_count_exact` (int, 1991 onward only), `seasons` (list of `season`, `approximate`,
+`champion_official`, `champion_new`, `champion_changed`, `kendall_tau_top10`).
+
+Errors: 422 unknown `rules` name. Takes about 0.6 s (76 seasons).
+
+```
+GET /analysis/flips?rules=p2010
+```
+```json
+{
+  "rules": "p2010",
+  "quirks": true,
+  "seasons_checked": 76,
+  "flips_count": 7,
+  "flips_count_exact": 2,
+  "seasons": [
+    ...
+    {"season": 1994, "approximate": false, "champion_official": "michael_schumacher",
+     "champion_new": "damon_hill", "champion_changed": true, "kendall_tau_top10": 0.9111},
+    {"season": 1995, "approximate": false, "champion_official": "michael_schumacher",
+     "champion_new": "michael_schumacher", "champion_changed": false, "kendall_tau_top10": 0.7778},
+    ...
+  ]
+}
+```
+
+---
+
+## Analysis routes still to come
+
+| Method | Route | Phase |
 |---|---|---|
-| GET / POST | `/analysis/rescore` | Phase 5a |
-| GET | `/analysis/flips` | Phase 5a |
-| GET | `/analysis/robustness` | Phase 5b |
-| GET | `/analysis/montecarlo` | Phase 5c |
-| GET | `/analysis/montecarlo/convergence` | Phase 5c |
+| GET | `/analysis/robustness` | 5b |
+| GET | `/analysis/montecarlo` | 5c |
+| GET | `/analysis/montecarlo/convergence` | 5c |

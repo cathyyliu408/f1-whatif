@@ -18,12 +18,16 @@ Error behaviour (same for every route):
 
 import math
 import sqlite3
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from f1whatif import db, rules, validation
+from f1whatif.analyses import rescore as rescore_analysis
+
+# The names a user may pass as ?rules=... ; anything else is rejected with 422.
+RulesName = Literal["official", "p1950s", "p1961_1990", "p1991_2002", "p2003_2009", "p2010"]
 
 app = FastAPI(
     title="F1 What-If API",
@@ -257,3 +261,115 @@ def validate(
     matching = sum(r["match"] for r in reports)
     return {"seasons_checked": len(reports), "seasons_matching": matching,
             "all_match": matching == len(reports), "seasons": reports}
+
+
+# ---------------------------------------------------------------------------
+# Analysis 1: re-scoring and the flip finder
+# ---------------------------------------------------------------------------
+class StandingRow(BaseModel):
+    position: int
+    driver_id: str
+    driver_name: str
+    points: float
+    wins: int | None = None
+
+
+class CumulativePoint(BaseModel):
+    round: int
+    race_name: str
+    driver_id: str
+    cumulative_points: float
+
+
+class RescoreResult(BaseModel):
+    season: int
+    rules: RulesOut
+    quirks: bool
+    approximate: bool
+    champion_official: str
+    champion_new: str
+    champion_changed: bool
+    kendall_tau_top10: float
+    standings_new: list[StandingRow]
+    standings_official: list[StandingRow]
+    notes: list[str]
+    cumulative: list[CumulativePoint]
+
+
+class FlipRow(BaseModel):
+    season: int
+    approximate: bool
+    champion_official: str
+    champion_new: str
+    champion_changed: bool
+    kendall_tau_top10: float
+
+
+class FlipsResult(BaseModel):
+    rules: str
+    quirks: bool
+    seasons_checked: int
+    flips_count: int
+    flips_count_exact: int
+    seasons: list[FlipRow]
+
+
+class CustomRules(BaseModel):
+    """A user-defined points system (e.g. from the dashboard sliders)."""
+    points: list[float] = Field(..., description="Points for 1st, 2nd, 3rd, ... (1-20 values, never increasing)",
+                                examples=[[25, 18, 15, 12, 10, 8, 6, 4, 2, 1]])
+    sprint_points: list[float] = Field([], description="Sprint points for 1st, 2nd, ... (empty = none)")
+    fastest_lap_bonus: int = Field(0, ge=0, description="Extra points for the fastest lap")
+    fastest_lap_top: int | None = Field(10, description="Fastest-lap bonus only if finishing in this top N")
+    best_n: int | None = Field(None, ge=1, description="Count only each driver's best N races (null = all)")
+
+
+class RescoreRequest(BaseModel):
+    season: int = Field(..., examples=[2008])
+    rules: CustomRules
+    quirks: bool = True
+
+
+def run_rescore(conn, season, rules_obj, quirks):
+    check_season(conn, season)
+    return rescore_analysis.rescore(conn, season, rules_obj, quirks)
+
+
+@app.get("/analysis/rescore", response_model=RescoreResult, tags=["analysis"])
+def rescore_get(
+    season: int = Query(..., description="Season to re-score, e.g. 2008"),
+    rules_name: RulesName = Query("official", alias="rules", description="Points system preset"),
+    quirks: bool = Query(True, description="Apply half/double-points races (true) or treat all races alike"),
+    conn=Depends(get_conn),
+):
+    """Re-score one season under a preset points system and compare with the official result:
+    new vs official standings, whether the champion changes, Kendall's tau for the official top 10,
+    and cumulative points race by race (for the title-race chart)."""
+    return run_rescore(conn, season, rules.get_rules(rules_name, season), quirks)
+
+
+@app.post("/analysis/rescore", response_model=RescoreResult, tags=["analysis"])
+def rescore_post(body: RescoreRequest, conn=Depends(get_conn)):
+    """Same as GET, but with your own points table in the JSON body.
+    Invalid tables (negative, increasing, more than 20 positions) return 422."""
+    try:
+        custom = rules.custom_rules(**body.rules.model_dump())
+    except ValueError as error:
+        raise HTTPException(422, f"Invalid points table: {error}")
+    return run_rescore(conn, body.season, custom, body.quirks)
+
+
+@app.get("/analysis/flips", response_model=FlipsResult, tags=["analysis"])
+def flips(
+    rules_name: RulesName = Query("p2010", alias="rules", description="Points system to apply to every season"),
+    quirks: bool = Query(True, description="Apply half/double-points races"),
+    conn=Depends(get_conn),
+):
+    """Re-score every season under one points system and list where the champion changes.
+    `flips_count_exact` counts only 1991 onward (earlier seasons are approximate)."""
+    rows = rescore_analysis.flips(conn, lambda s: rules.get_rules(rules_name, s), quirks)
+    changed = [r for r in rows if r["champion_changed"]]
+    return {"rules": rules_name, "quirks": quirks, "seasons_checked": len(rows),
+            "flips_count": len(changed),
+            "flips_count_exact": sum(not r["approximate"] for r in changed),
+            "seasons": rows}
