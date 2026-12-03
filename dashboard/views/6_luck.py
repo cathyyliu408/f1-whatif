@@ -90,16 +90,17 @@ with left:
                     name=drivers.set_index("driver_id").loc[d, "driver"], marker_color=color, opacity=0.65,
                     width=[b - a for a, b in zip(edges[:-1], edges[1:])])
         fig.add_vline(x=hist["actual_points"][d], line_dash="dash", line_color=color,
-                      annotation_text=f"real: {hist['actual_points'][d]:g}",
+                      annotation_text=f"no re-rolls: {hist['actual_points'][d]:g}",
                       annotation_position="top right" if d == champ else "top left")
     fig.update_layout(barmode="overlay")
     fig.update_xaxes(title="Final championship points")
     fig.update_yaxes(title="Simulated seasons (count)")
     ui.chart(fig, 400)
-    ui.caption("how far each driver's points move when their bad luck is re-rolled; dashed lines are the real totals.")
+    ui.caption("how far each driver's points move when their bad luck is re-rolled; dashed lines are their points "
+               "under the selected rules with no re-rolls (the real totals when the rules are the real ones).")
 with right:
     st.subheader("Did we run enough simulations?")
-    conv = calls(api_client.convergence, season, seed)
+    conv = calls(api_client.convergence, season, seed, rules, tuple(luck), method)
     rows = [{"n": n_, "driver": ui.name_with_mark(d["driver_name"], d["driver_id"] == champ), "estimate": e}
             for d in conv["drivers"] for n_, e in zip(conv["ns"], d["estimates"])]
     conv_df = pd.DataFrame(rows)
@@ -110,18 +111,22 @@ with right:
     ui.percent_axis(fig)
     ui.chart(fig, 400)
     ui.caption("the lines should be flat on the right: more simulations would not change the answer. "
-               "(Default settings: mechanical, random draw, real rules.)")
+               "Same settings and seed as above, so the last point equals the title chance shown above "
+               "(at 10,000 simulations).")
 
 st.subheader("Points won or lost to bad luck")
 table = drivers[["driver", "actual_points", "mean_points", "points_lost_to_bad_luck", "rerolled_results",
-                 "probability"]].rename(columns={"actual_points": "real points", "mean_points": "average simulated points",
+                 "probability"]].rename(columns={"actual_points": "points, no re-rolls", "mean_points": "average simulated points",
                                                  "points_lost_to_bad_luck": "points lost to bad luck",
                                                  "rerolled_results": "results re-rolled", "probability": "title chance"})
 st.dataframe(table.head(15), hide_index=True,
              column_config={"title chance": st.column_config.NumberColumn(format="percent"),
                             "points lost to bad luck": st.column_config.NumberColumn(format="%+.1f")})
-st.caption("Positive = the driver would have scored more without bad luck. Negative = they lose points because "
-           "re-rolled rivals are put in ahead of them.")
+st.caption("“Points, no re-rolls” = the season as it happened, scored with the selected points system "
+           "(the real totals only when the rules are the real ones). "
+           "Points lost to bad luck = average simulated points − points with no re-rolls: positive = the driver would "
+           "have scored more without bad luck; negative = they lose points because re-rolled rivals are put in "
+           "ahead of them.")
 
 with st.expander(f"The {result['rerolled_results']} re-rolled results"):
     st.dataframe(pd.DataFrame(result["rerolls"]), hide_index=True)

@@ -97,12 +97,12 @@ GET /pipeline
 ```json
 {
   "stages": ["acquire (Jolpica-F1 API, cached)", "clean", "store (SQLite)", "analyze", "API", "dashboard"],
-  "data_version": "ce8ac1558212",
-  "built_at": "2026-12-03T04:51:32+00:00",
+  "data_version": "cb29064754d8",
+  "built_at": "2026-12-03T20:33:45+00:00",
   "seasons": "1950-2025",
   "row_counts": {"seasons": 76, "races": 1149, "results": 25873, "sprint_results": 480,
                  "statuses": 136, "race_flags": 7, "official_standings": 3106,
-                 "cleaning_log": 9, "mc_cache": 35, "meta": 3},
+                 "cleaning_log": 9, "mc_cache": 59, "meta": 3},
   "cleaning_log": [
     {"step": "flatten + type", "table_name": "results", "rows_before": 25873, "rows_after": 25873,
      "note": "one row per driver per race; numbers cast from text"},
@@ -156,6 +156,35 @@ GET /data/results?season=2021&driver=hamilton&limit=2
 ```
 
 To read every page: request again with `offset=next_offset` until `next_offset` is null.
+
+---
+
+## GET /data/summary
+
+Counts for the whole dataset and for each season, computed by the database: one small answer however
+many rows there are. The dashboard's Overview page uses this instead of downloading every result
+(26 pages of 1,000 rows today, 259 pages at ten times the data).
+
+- Parameters: none
+- Response: `seasons`, `first_season`, `last_season`, `races`, `results`, `drivers` (ints), and
+  `per_season` (list of `season`, `races`, `drivers`, `results` (ints) and `by_category`
+  (object: status category → number of results)).
+- Errors: 503 if the database is missing.
+
+```
+GET /data/summary
+```
+```json
+{
+  "seasons": 76, "first_season": 1950, "last_season": 2025,
+  "races": 1149, "results": 25873, "drivers": 817,
+  "per_season": [
+    ...
+    {"season": 2025, "races": 24, "drivers": 21, "results": 479,
+     "by_category": {"finished": 419, "other": 60}}
+  ]
+}
+```
 
 ---
 
@@ -404,7 +433,7 @@ The reference champion is the champion under the unchanged table (with `rules=of
 | `season` | int | all seasons | One season |
 | `delta` | float 0–0.5 | 0.2 | Maximum relative change per position (0.2 = up to ±20%) |
 | `k` | int 1–10000 | 1000 | Number of random tables |
-| `seed` | int | 42 | Random seed: the same seed always gives the same answer |
+| `seed` | int ≥ 0 | 42 | Random seed: the same seed always gives the same answer |
 | `curve` | bool | false | Also return robustness for delta = 0, 0.05, …, 0.5 (needs `season`) |
 | `rules` | preset name | `official` | Points table to perturb |
 | `quirks` | bool | true | Apply half/double-points races |
@@ -416,7 +445,7 @@ driver_id → share of tables that driver won), `curve` (list of `delta`, `robus
 Built-in check: `delta=0` gives robustness 1.0 for every season.
 
 Errors: 400 `curve=true` without a season; 404 unknown season; 422 `delta` outside 0–0.5, `k` outside
-1–10000, or unknown `rules`. All 76 seasons at k=1000 take under 1 second.
+1–10000, a negative `seed`, or unknown `rules`. All 76 seasons at k=1000 take under 1 second.
 
 ```
 GET /analysis/robustness?season=2008&curve=true
@@ -484,9 +513,13 @@ moves down one place (several in one race: one at a time, in random order). The 
 keeps the bonus if their new place still qualifies. Then the season is scored with `rules`.
 This is repeated `n` times.
 
-- `probability` = share of simulations the driver won; `ci_low`/`ci_high` = 95% interval
-  (p ± 1.96·√(p(1−p)/n), clipped to 0–1). At n = 10,000 it is at most ±1 percentage point.
-- `points_lost_to_bad_luck` = mean simulated points − actual points (negative = the driver lost points
+- `probability` = share of simulations the driver won; `ci_low`/`ci_high` = 95% Wilson score interval.
+  At n = 10,000 it is at most about ±1 percentage point, and it never collapses to a single point:
+  a driver who wins 0 of 10,000 simulations gets [0, 0.0004], not [0, 0]. It covers only the uncertainty
+  from running a finite number of simulations, not whether the simulation model is right.
+- `actual_points` = the season as it happened (no re-rolls), scored with `rules`. It equals the real total
+  only with `rules=official`.
+- `points_lost_to_bad_luck` = mean simulated points − `actual_points` (negative = the driver lost points
   because re-rolled rivals were put in ahead of them).
 - `luck_index` = the real champion's probability. Low = a lucky title.
 
@@ -497,7 +530,7 @@ This is repeated `n` times.
 | `luck` | list | `mechanical` | What counts as bad luck: `mechanical`, `collision`, `driver_error`, `other`, or `none`. Repeat to combine: `luck=mechanical&luck=collision` |
 | `method` | `bootstrap` / `median` | `bootstrap` | Random draw from the driver's own finishes, or their middle finish |
 | `n` | int 100–20000 | 10000 | Number of simulated seasons |
-| `seed` | int | 42 | Random seed: the same seed always gives the same answer |
+| `seed` | int ≥ 0 | 42 | Random seed: the same seed always gives the same answer |
 
 Response: `season`, `rules`, `luck`, `method`, `n`, `seed`, `champion_official`, `champion_official_name`,
 `luck_index`, `rerolled_results` (how many results were re-rolled), `rerolled_with_teammate`,
@@ -512,7 +545,7 @@ instantly with `from_cache: true`. Anything else runs live: one season at n = 10
 
 Built-in check: `luck=none` gives the real champion probability 1.0 in every season.
 
-Errors: 400 season before 1991; 404 unknown season; 422 missing season, `n` outside 100–20000,
+Errors: 400 season before 1991; 404 unknown season; 422 missing season, negative `seed`, `n` outside 100–20000,
 or an unknown `luck`, `method` or `rules`.
 
 ```
@@ -529,10 +562,10 @@ Abridged (`rerolls`, `drivers` and the histogram are cut short):
   "rerolls": [{"round": 1, "driver_id": "sato", "status": "Transmission"}, ...],
   "drivers": [
     {"driver_id": "massa", "driver_name": "Felipe Massa", "probability": 0.8161,
-     "ci_low": 0.8085, "ci_high": 0.8237, "actual_points": 97.0, "mean_points": 100.3,
+     "ci_low": 0.8084, "ci_high": 0.8236, "actual_points": 97.0, "mean_points": 100.3,
      "points_lost_to_bad_luck": 3.3, "rerolled_results": 1},
     {"driver_id": "hamilton", "driver_name": "Lewis Hamilton", "probability": 0.1839,
-     "ci_low": 0.1763, "ci_high": 0.1915, "actual_points": 98.0, "mean_points": 95.18,
+     "ci_low": 0.1764, "ci_high": 0.1916, "actual_points": 98.0, "mean_points": 95.18,
      "points_lost_to_bad_luck": -2.82, "rerolled_results": 0},
     ...
   ],
@@ -560,7 +593,8 @@ GET /analysis/montecarlo?season=1988
 
 ## GET /analysis/montecarlo/convergence
 
-Do we run enough simulations? One run of 10,000 simulations (default settings); the estimated title
+Do we run enough simulations? One run of 10,000 simulations with the given settings (the same as
+`/analysis/montecarlo`, so the last point equals its answer at n = 10,000); the estimated title
 probability after the first 100, 200, 500, 1,000, 2,000, 5,000 and 10,000 of them, for the (up to 3)
 drivers who win most often. The lines should flatten out: from 5,000 to 10,000 no estimate moves by
 1 percentage point or more, in any season (tested).
@@ -568,7 +602,10 @@ drivers who win most often. The lines should flatten out: from 5,000 to 10,000 n
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `season` | int, required | — | Season, 1991 or later |
-| `seed` | int | 42 | Random seed |
+| `seed` | int ≥ 0 | 42 | Random seed |
+| `rules` | preset name | `official` | As in `/analysis/montecarlo` |
+| `luck` | list | `mechanical` | As in `/analysis/montecarlo` (repeat to combine; `none` = nothing) |
+| `method` | `bootstrap` / `median` | `bootstrap` | As in `/analysis/montecarlo` |
 
 Errors: as for `/analysis/montecarlo`.
 

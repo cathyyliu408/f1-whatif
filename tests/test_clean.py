@@ -136,3 +136,24 @@ def test_build_database_end_to_end(raw, tmp_path):
     seasons = pd.read_sql("SELECT * FROM seasons", conn)
     assert seasons["approximate"].tolist() == [0]
     conn.close()
+
+
+# ---------------------------------------------------------------------------
+# Found by the outside (Codex) review: disqualified drivers with a numeric position
+# ---------------------------------------------------------------------------
+def test_disqualified_with_numeric_position_is_not_a_finish():
+    df = pd.DataFrame({"position_text": ["1", "20", "R", "19"],
+                       "status": ["Finished", "Disqualified", "Engine", "Not classified"]})
+    out = clean.add_classified(df)
+    assert out["classified"].tolist() == [1, 0, 0, 0]
+    assert out["finish_pos"].isna().tolist() == [False, True, True, True]
+    assert out["position_text"].tolist() == ["1", "20", "R", "19"]      # provider's value kept
+
+
+def test_russell_belgium_2024_is_not_classified_in_the_database():
+    if not db.db_path().exists():
+        pytest.skip("data/f1.sqlite not found; run `make data` first")
+    with sqlite3.connect(db.db_path()) as conn:
+        row = conn.execute("SELECT position_text, finish_pos, classified, status FROM results "
+                           "WHERE season = 2024 AND round = 14 AND driver_id = 'russell'").fetchone()
+    assert row == ("20", None, 0, "Disqualified")

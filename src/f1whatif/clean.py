@@ -2,7 +2,9 @@
 
 Steps (each writes row counts to the cleaning_log table):
   1. Flatten + type   one row per driver per race; numbers stored as numbers
-  2. Classified flag  numeric positionText = classified finisher; R / W / D = not classified
+  2. Classified flag  numeric positionText = classified finisher; R / W / D = not classified.
+                      Exception: a numeric position whose status says Disqualified, Excluded or
+                      Not classified (4 rows, e.g. Russell, Belgium 2024) is NOT a finish.
   3. Status category  map each status to finished / mechanical / driver_error / collision / other,
                       using the human-reviewed file status_map.csv
   4. Race quirk flags races that paid half or double points (multiplier != 1)
@@ -144,10 +146,23 @@ def flatten_standings(raw_dir, seasons):
 # ---------------------------------------------------------------------------
 # Cleaning steps
 # ---------------------------------------------------------------------------
+# Statuses that mean "not a finish" even when Jolpica gives a numeric position. Found by an outside
+# review: Russell (Belgium 2024) and Hamilton and Leclerc (USA 2023) were disqualified after the race
+# but are listed 19th/20th with status "Disqualified". All such rows scored 0 official points.
+NOT_A_FINISH = {"Disqualified", "Excluded", "Not classified"}
+
+# Bump this whenever a cleaning rule changes: it is part of data_version, so answers saved in
+# mc_cache before the change are no longer used.
+CLEANING_VERSION = 2
+
+
 def add_classified(df):
-    """Step 2: classified = positionText is a number. Points follow this, not the status text."""
+    """Step 2: classified = positionText is a number (and the status doesn't say otherwise).
+    Points follow this, not the status text. position_text keeps what the provider sent."""
     df = df.copy()
     is_number = df["position_text"].str.fullmatch(r"\d+")
+    if "status" in df:
+        is_number &= ~df["status"].isin(NOT_A_FINISH)
     df["classified"] = is_number.astype(int)
     df["finish_pos"] = pd.to_numeric(df["position_text"].where(is_number), errors="coerce").astype("Int64")
     return df
@@ -221,9 +236,10 @@ def race_multipliers(results):
 
 
 def data_version(raw_dir):
-    """A short fingerprint of the raw cache + status map. If either changes, so does this,
-    which lets cached Monte Carlo results know they are stale."""
+    """A short fingerprint of the raw cache + status map + CLEANING_VERSION. If any of them changes,
+    so does this, which lets saved answers in mc_cache know they are stale."""
     h = hashlib.sha256()
+    h.update(f"cleaning-v{CLEANING_VERSION}".encode())
     for f in sorted(raw_dir.rglob("*.json")) + [STATUS_MAP_PATH]:
         h.update(f.name.encode())
         h.update(f.read_bytes())
@@ -271,8 +287,10 @@ def build_database(raw_dir=RAW_DIR, db_file=None, seasons=None):
            "same driver + car + race listed twice (page overlap)")
 
     results = add_classified(results)
+    overruled = results["position_text"].str.fullmatch(r"\d+") & results["status"].isin(NOT_A_FINISH)
     record("classified flag", "results", len(results), len(results),
-           f"{int(results['classified'].sum())} classified, {int((results['classified'] == 0).sum())} not")
+           f"{int(results['classified'].sum())} classified, {int((results['classified'] == 0).sum())} not "
+           f"(incl. {int(overruled.sum())} numeric positions with status Disqualified/Excluded/Not classified)")
 
     status_map = load_status_map()
     results = add_status_category(results, status_map)

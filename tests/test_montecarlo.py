@@ -201,3 +201,13 @@ def test_api_errors(conn):
     assert response.status_code == 400 and "1991" in response.json()["detail"]
     assert client.get("/analysis/montecarlo", params={"season": 2099}).status_code == 404
     assert client.get("/analysis/montecarlo/convergence", params={"season": 1988}).status_code == 400
+
+
+def test_wilson_interval_is_never_zero_width():
+    """Found by the outside (Codex) review: the old interval collapsed to [0, 0] at 0 wins."""
+    low, high = mc.confidence_interval(0.0, 10_000)
+    assert low == 0.0 and 0 < high < 0.001
+    low, high = mc.confidence_interval(1.0, 10_000)
+    assert 0.999 < low < 1.0 and high == pytest.approx(1.0)
+    low, high = mc.confidence_interval(0.1839, 10_000)
+    assert low < 0.1839 < high and high - low < 0.02

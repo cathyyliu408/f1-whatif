@@ -101,7 +101,12 @@ def score_season(results, rules, sprints=None, quirks=True):
         totals = totals.add(sprint, fill_value=0)
 
     standings = totals.rename("points").reset_index()
-    standings["points"] = standings["points"].round(3)
+    # Rank on the exact totals; round only for display at the very end. (Rounding first made two tiny
+    # but different totals equal, so countback picked the wrong champion: found by an outside review.)
+    # Floating-point sums can differ in the 15th digit, so compare totals relative to the largest
+    # total, to 9 digits: this works the same for a 25-point table and a 0.0000025-point table.
+    scale = standings["points"].abs().max() or 1.0
+    standings["points_exact"] = (standings["points"] / scale).round(9)
     names = results.drop_duplicates("driver_id").set_index("driver_id")["driver_name"]
     standings["driver_name"] = standings["driver_id"].map(names)
 
@@ -122,10 +127,11 @@ def score_season(results, rules, sprints=None, quirks=True):
     count_cols = [f"p{c}" for c in counts.columns]
     standings = pd.concat([standings.reset_index(drop=True),
                            counts.add_prefix("p").reset_index(drop=True)], axis=1)
-    standings = standings.sort_values(["points"] + count_cols + ["first_best_round"],
+    standings = standings.sort_values(["points_exact"] + count_cols + ["first_best_round"],
                                       ascending=[False] * (1 + len(count_cols)) + [True],
                                       kind="stable").reset_index(drop=True)
     standings["position"] = np.arange(1, len(standings) + 1)
+    standings["points"] = standings["points"].round(3)          # for display only
     return standings[["position", "driver_id", "driver_name", "points", "wins"]]
 
 

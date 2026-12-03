@@ -18,7 +18,7 @@ One simulated season:
 
 Repeat N times (default 10,000, seed 42) and count who wins:
     probability(d) = (simulations won by d) / N
-    95% CI         = probability +/- 1.96 * sqrt(p (1 - p) / N)
+    95% CI         = Wilson score interval (see confidence_interval below)
     points lost to bad luck = mean simulated points - actual points
     luck index     = the real champion's probability (low = a lucky title)
 
@@ -204,8 +204,18 @@ class Simulation:
 # Summaries
 # ---------------------------------------------------------------------------
 def confidence_interval(p, n):
-    half = Z95 * np.sqrt(p * (1 - p) / n)
-    return float(max(0.0, p - half)), float(min(1.0, p + half))
+    """95% Wilson score interval for a share p out of n simulations.
+
+    We used p +/- 1.96 * sqrt(p (1 - p) / n) before. That interval collapses to [0, 0] or [1, 1]
+    when a driver wins none or all of the simulations, as if there were no uncertainty at all
+    (pointed out by an outside review). Wilson's interval stays inside [0, 1] and is never zero-width:
+    with 0 wins out of 10,000 it is [0, 0.00038]. It only measures the uncertainty from running a
+    finite number of simulations, not whether the simulation model itself is right.
+    """
+    z2 = Z95 ** 2
+    centre = (p + z2 / (2 * n)) / (1 + z2 / n)
+    half = Z95 * np.sqrt(p * (1 - p) / n + z2 / (4 * n * n)) / (1 + z2 / n)
+    return float(max(0.0, centre - half)), float(min(1.0, centre + half))
 
 
 def check_season(conn, season):

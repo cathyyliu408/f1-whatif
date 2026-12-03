@@ -128,6 +128,11 @@ def all_results(season=None, driver=None):
 
 
 @st.cache_data(ttl=CACHE_SECONDS, show_spinner=False)
+def summary():
+    return get("/data/summary")
+
+
+@st.cache_data(ttl=CACHE_SECONDS, show_spinner=False)
 def statuses():
     return get("/statuses")
 
@@ -173,5 +178,6 @@ def montecarlo(season, rules="official", luck=("mechanical",), method="bootstrap
 
 
 @st.cache_data(ttl=CACHE_SECONDS, show_spinner=False)
-def convergence(season, seed=42):
-    return get("/analysis/montecarlo/convergence", {"season": season, "seed": seed})
+def convergence(season, seed=42, rules="official", luck=("mechanical",), method="bootstrap"):
+    return get("/analysis/montecarlo/convergence", {"season": season, "seed": seed, "rules": rules,
+                                                    "luck": list(luck) or ["none"], "method": method})
