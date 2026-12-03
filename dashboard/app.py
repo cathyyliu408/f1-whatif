@@ -5,11 +5,16 @@ This file only sets up the page list; each page is a file in dashboard/views/
 All data comes from the API through api_client.py.
 """
 
+from pathlib import Path
+
 import streamlit as st
 
 import api_client
+import ui
 
 st.set_page_config(page_title="F1 What-If Simulator", page_icon="🏁", layout="wide")
+st.logo(str(Path(__file__).parent / "assets" / "logo.svg"), size="large")   # our own chequered-flag logo
+ui.style()
 
 pages = {
     "The data": [

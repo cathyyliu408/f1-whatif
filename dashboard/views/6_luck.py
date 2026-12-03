@@ -14,7 +14,7 @@ ui.header("Luck simulator", """
 failure, and the driver was not classified) is replaced by a finish drawn at random from that driver's own
 finishes that season; everyone behind moves down one place. We simulate the season thousands of times and count
 the champions. **Luck index = how often the real champion still wins** (low = a lucky title). From 1991 on.
-""")
+""", kicker="Analysis 3 · Monte Carlo")
 
 seasons = [s for s in ui.seasons(calls) if s >= ui.FIRST_EXACT_SEASON]
 presets = calls(api_client.rules)
@@ -68,7 +68,7 @@ fig = go.Figure(go.Bar(
     x=top["probability"], y=top["driver"], orientation="h",
     marker_color=[ui.ORANGE if d == champ else ui.BLUE for d in top["driver_id"]],
     error_x=dict(type="data", symmetric=False, array=top["ci_high"] - top["probability"],
-                 arrayminus=top["probability"] - top["ci_low"], color="#333"),
+                 arrayminus=top["probability"] - top["ci_low"], color="#D0D0D8", thickness=2),
     text=[f"{p:.1%}" for p in top["probability"]], textposition="inside", insidetextanchor="start"))
 fig.update_yaxes(autorange="reversed", title="")
 ui.percent_axis(fig, "x", "Share of simulated seasons won (%), with 95% interval")

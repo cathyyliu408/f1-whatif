@@ -10,7 +10,7 @@ ui.header("API docs", f"""
 Everything on this site comes from our API, and you can call it yourself: paste any example below into a browser,
 or use `curl` / Python `requests`. Interactive docs (try every route with a form):
 **[{api_client.API_URL}/docs]({api_client.API_URL}/docs)**. Full reference with example answers: `docs/api.md`.
-""")
+""", kicker="Telemetry · the API")
 
 ROUTES = [
     ("Data", "/health", {}, "Is the API running?"),

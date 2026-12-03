@@ -12,7 +12,7 @@ calls = ui.Calls()
 ui.header("What-if re-scoring", """
 Keep every race result exactly as it happened, but change **how many points each place is worth**.
 Does the same driver still win the title?
-""")
+""", kicker="Analysis 1 · re-scoring")
 
 all_seasons = ui.seasons(calls)
 c1, c2, c3 = st.columns([1, 2, 1])
@@ -103,13 +103,13 @@ real = grid.pivot(index="preset", columns="season", values="champion_official")
 text = [[f"{s}: {real.loc[p, s]} → {hover.loc[p, s]}" if matrix.loc[p, s] else f"{s}: {real.loc[p, s]} (same)"
          for s in matrix.columns] for p in matrix.index]
 fig = go.Figure(go.Heatmap(z=matrix.values, x=matrix.columns, y=[labels[p] for p in matrix.index],
-                           text=text, hoverinfo="text", colorscale=[[0, "#EEEEEE"], [1, ui.VERMILION]],
+                           text=text, hoverinfo="text", colorscale=[[0, "#2A2A33"], [1, ui.VERMILION]],
                            showscale=False, xgap=2, ygap=2))
 fig.update_xaxes(title="Season")
 fig.update_yaxes(title="Points system")
 ui.chart(fig, 330)
 changed = grid[grid["champion_changed"].astype(bool)]
-ui.caption(f"red = the champion changes ({len(changed)} season–preset pairs shown). Hover a cell for the names. "
+ui.caption(f"red = the champion changes, dark grey = same champion ({len(changed)} season–preset pairs shown). Hover a cell for the names. "
            "1994, 1999 and 2008 flip under several systems: those titles depended on the points table.")
 
 calls.show()

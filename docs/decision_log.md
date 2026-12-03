@@ -243,3 +243,9 @@ Template:
 - Alternative considered: computing these when the API starts (it would make every wake-up slower, and the free API wakes up often); a bigger paid server.
 - What it costs: the committed database grows by about 0.3 MB (24 saved answers), and after changing the data we must run `make precompute` (part of `make data`; a test fails if a saved answer is missing).
 - How we checked: the 19 slow API answers (all 12 flips settings, validation, robustness at several settings) were saved from the old code and compared byte for byte with the new code, both computed and saved: identical. Locally a flips call went from about 550 ms to 2 ms.
+
+### 2026-12-03 — Dashboard: racing-inspired look
+- What we did: a dark "asphalt and carbon" theme with a racing-red accent (`.streamlit/config.toml`), the Titillium Web font (free, Google Fonts), our own chequered-flag logo (`dashboard/assets/logo.svg`), a chequered strip and a short race-style label above every page title (e.g. "Analysis 2 · sensitivity"), and five red starting lights on the Overview page. Three colours that only worked on a white background were changed (pipeline diagram, flip-grid "no change" cells, 95% interval whiskers).
+- What we kept: every chart still uses the colour-blind-safe Okabe-Ito palette, and the real champion is still orange plus "★ real champion". The red accent is only used for buttons, sliders and decoration, never to encode data. Page titles stay plain so the purpose of each page is clear.
+- Alternative considered: Formula 1's own logo, font and exact brand red. Rejected: they are trademarks, our About page says we are not affiliated, and the project should not look official.
+- What it costs: dark themes reduce contrast for some readers, so the text colour (#F1F1F3 on #0E0E11) is kept near-white; the fonts load from Google Fonts (the site falls back to a standard font if that fails).

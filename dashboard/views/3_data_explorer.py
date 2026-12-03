@@ -7,7 +7,7 @@ import api_client
 import ui
 
 calls = ui.Calls()
-ui.header("Data explorer", "Every cleaned race result: one row per driver per race. Filter, then download as CSV.")
+ui.header("Data explorer", "Every cleaned race result: one row per driver per race. Filter, then download as CSV.", kicker="Timing sheets · every result")
 
 all_seasons = ui.seasons(calls)
 c1, c2 = st.columns([1, 2])

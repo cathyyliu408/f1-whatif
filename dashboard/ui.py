@@ -44,9 +44,36 @@ class Calls:
             st.code("\n".join(shown), language=None, wrap_lines=True)
 
 
-def header(title, intro):
+# Racing-inspired page decoration (our own design). Colours match .streamlit/config.toml.
+RACE_RED, ASPHALT, CARBON_LINE, LIGHT = "#E8112D", "#0E0E11", "#2C2C35", "#F1F1F3"
+STYLE = f"""
+<style>
+.chequer {{ height: 10px; border-radius: 2px; margin: 0 0 0.9rem 0;
+  background: repeating-conic-gradient({LIGHT} 0 25%, {ASPHALT} 0 50%) 0 0 / 10px 10px; }}
+.kicker {{ color: {RACE_RED}; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase;
+  font-size: 0.8rem; border-left: 4px solid {RACE_RED}; padding-left: 0.6rem; margin-bottom: -0.4rem; }}
+.lights {{ display: flex; gap: 0.7rem; margin: 0.2rem 0 1rem 0; }}
+.lights span {{ width: 26px; height: 26px; border-radius: 50%; background: {RACE_RED};
+  box-shadow: 0 0 12px {RACE_RED}; border: 3px solid #26262E; }}
+</style>
+"""
+
+
+def style():
+    """Load the page decoration styles (called once per run, from app.py)."""
+    st.html(STYLE)
+
+
+def header(title, intro, kicker=None):
+    """Page title with a chequered strip and a short race-style label above it."""
+    st.html('<div class="chequer"></div>' + (f'<div class="kicker">{kicker}</div>' if kicker else ""))
     st.title(title)
     st.markdown(intro)
+
+
+def starting_lights():
+    """Five red starting lights (decoration on the Overview page)."""
+    st.html('<div class="lights" aria-hidden="true">' + "<span></span>" * 5 + "</div>")
 
 
 def caption(text):
@@ -60,7 +87,10 @@ def chart(fig, height=420, title=None):
     if title:
         st.markdown(f"**{title}**")
     fig.update_layout(height=height, colorway=PALETTE, margin=dict(l=10, r=10, t=40, b=10),
-                      legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0))
+                      legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0),
+                      font=dict(family="Titillium Web, Arial, sans-serif", size=13))
+    fig.update_xaxes(gridcolor=CARBON_LINE, zerolinecolor=CARBON_LINE)
+    fig.update_yaxes(gridcolor=CARBON_LINE, zerolinecolor=CARBON_LINE)
     st.plotly_chart(fig, width="stretch")
 
 
