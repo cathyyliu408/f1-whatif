@@ -96,3 +96,19 @@ Template:
 - What it costs: pre-1991 standings and some champions differ from the official ones; fastest-lap data only exists from 2004, so the 1950s bonus cannot be applied to 1950s seasons.
 - Why it is acceptable: this was a scope decision from the start; those seasons are labelled approximate everywhere.
 - Measured: with all results counted, our pre-1991 champion matches the official one in 38 of 41 seasons. The 3 differences are dropped-score seasons: 1950 (Fagioli instead of Farina; fastest-lap points also missing), 1964 (Graham Hill instead of Surtees) and 1988 (Prost instead of Senna). Hill and Prost scored more points in total but lost the title because only their best results counted.
+
+### 2026-12-03 — API: one database connection per request; typed parameters
+- What we did: FastAPI opens a fresh SQLite connection for each request and closes it afterwards. Every query parameter has a type and limits (e.g. limit 1–1000), so FastAPI rejects bad input with HTTP 422 naming the field, before our code runs. Unknown seasons/drivers return 404; out-of-scope requests (e.g. /validate for 1988) return 400 with a plain-English message.
+- Alternative considered: one shared connection for the whole app; checking parameters by hand.
+- What it costs: opening a connection per request is slightly slower (well under a millisecond for a local file).
+- Why it is acceptable: SQLite connections cannot be shared safely between threads, and FastAPI may serve requests in parallel. Typed parameters also generate the /docs page automatically.
+
+### 2026-12-03 — Pagination on /data/results
+- What we did: limit (default 100, max 1000) and offset, plus total and next_offset in every response.
+- Alternative considered: return every matching row at once.
+- What it costs: a client wanting all 25,873 rows needs 26 requests at the maximum page size.
+- Why it is acceptable: it keeps every response small and fast however large the table grows; this is one of our concrete scalability fixes, along with the indexes on results(season) and results(driver_id).
+
+### 2026-12-03 — Analysis routes are added with their analyses
+- What we did: Phase 4 built the data and validation routes; each /analysis/... route is added in the Phase 5 step that writes that analysis.
+- Why: the route and the analysis it serves are reviewed together in one pull request.

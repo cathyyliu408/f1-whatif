@@ -1,0 +1,253 @@
+# F1 What-If API
+
+Base URL: `http://localhost:8000` (start it with `make api`).
+Interactive documentation, generated from the code: <http://localhost:8000/docs>.
+
+Every response is JSON. The dashboard gets all its data from these routes.
+
+## Errors (all routes)
+
+| Code | When | Body |
+|---|---|---|
+| 422 | A parameter has the wrong type or is out of range | `{"detail": [{"loc": ["query", "<field>"], "msg": "..."}]}`, naming the bad field |
+| 404 | The season or driver is not in our data | `{"detail": "Season 2099 not found. Available: 1950-2025."}` |
+| 400 | Valid request, but outside the project's scope | `{"detail": "<plain-English explanation>"}` |
+| 503 | The database has not been built | `{"detail": "Database data/f1.sqlite not found. Run `make data` first."}` |
+
+Example 422:
+
+```
+GET /data/results?limit=5000
+```
+```json
+{"detail": [{"type": "less_than_equal", "loc": ["query", "limit"],
+             "msg": "Input should be less than or equal to 1000", "input": "5000", "ctx": {"le": 1000}}]}
+```
+
+---
+
+## GET /health
+
+Is the API running?
+
+- Parameters: none
+- Response: `status` (string)
+
+```
+GET /health
+```
+```json
+{"status": "ok"}
+```
+
+---
+
+## GET /schema
+
+Every table in the database, how many rows it has, and each column's type and meaning.
+
+- Parameters: none
+- Response: list of tables, each with
+  `table` (string), `description` (string), `rows` (int),
+  `columns` (list of `name` string, `type` string, `meaning` string)
+
+```
+GET /schema
+```
+```json
+[
+  {
+    "table": "seasons",
+    "description": "One row per season.",
+    "rows": 76,
+    "columns": [
+      {"name": "season", "type": "INTEGER", "meaning": "Year, e.g. 2021"},
+      {"name": "approximate", "type": "INTEGER",
+       "meaning": "1 if before 1991 (re-scoring is approximate: dropped scores and shared drives not modelled)"}
+    ]
+  },
+  ...
+]
+```
+
+---
+
+## GET /pipeline
+
+How the data got here: the pipeline stages, rows per table, and the cleaning log.
+
+- Parameters: none
+- Response:
+  `stages` (list of strings), `data_version` (string, fingerprint of the raw data),
+  `built_at` (string, UTC time), `seasons` (string), `row_counts` (object: table → int),
+  `cleaning_log` (list of `step`, `table_name`, `rows_before`, `rows_after`, `note`)
+
+```
+GET /pipeline
+```
+```json
+{
+  "stages": ["acquire (Jolpica-F1 API, cached)", "clean", "store (SQLite)", "analyze", "API", "dashboard"],
+  "data_version": "ce8ac1558212",
+  "built_at": "2026-12-03T04:51:32+00:00",
+  "seasons": "1950-2025",
+  "row_counts": {"seasons": 76, "races": 1149, "results": 25873, "sprint_results": 480,
+                 "statuses": 136, "race_flags": 7, "official_standings": 3106,
+                 "cleaning_log": 9, "mc_cache": 0, "meta": 3},
+  "cleaning_log": [
+    {"step": "flatten + type", "table_name": "results", "rows_before": 25873, "rows_after": 25873,
+     "note": "one row per driver per race; numbers cast from text"},
+    ...
+  ]
+}
+```
+
+---
+
+## GET /data/results
+
+Cleaned race results, one row per driver per race, ordered by season, round and finishing position.
+This is the main data endpoint.
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `season` | int ≥ 1950 | all | Only this season |
+| `driver` | string | all | Only this `driver_id`, e.g. `hamilton` |
+| `limit` | int 1–1000 | 100 | Rows per page |
+| `offset` | int ≥ 0 | 0 | Rows to skip |
+
+Response: `total` (int, rows matching the filters), `limit` (int), `offset` (int),
+`next_offset` (int, or null on the last page), `rows` (list). Each row has the columns of the
+`results` table (see `/schema`): `season`, `round`, `driver_id`, `driver_name`, `constructor_id`,
+`car_number`, `grid`, `position_text`, `finish_pos` (null if not classified), `classified`,
+`points_official`, `laps`, `status`, `status_category`, `fastest_lap_rank` (null before 2004).
+
+Errors: 404 for an unknown season or driver; 422 for a bad `limit`, `offset` or `season`.
+
+```
+GET /data/results?season=2021&driver=hamilton&limit=2
+```
+```json
+{
+  "total": 22,
+  "limit": 2,
+  "offset": 0,
+  "next_offset": 2,
+  "rows": [
+    {"season": 2021, "round": 1, "driver_id": "hamilton", "driver_name": "Lewis Hamilton",
+     "constructor_id": "mercedes", "car_number": 44, "grid": 2, "position_text": "1",
+     "finish_pos": 1, "classified": 1, "points_official": 25.0, "laps": 56,
+     "status": "Finished", "status_category": "finished", "fastest_lap_rank": 4},
+    {"season": 2021, "round": 2, "driver_id": "hamilton", "driver_name": "Lewis Hamilton",
+     "constructor_id": "mercedes", "car_number": 44, "grid": 1, "position_text": "2",
+     "finish_pos": 2, "classified": 1, "points_official": 19.0, "laps": 63,
+     "status": "Finished", "status_category": "finished", "fastest_lap_rank": 1}
+  ]
+}
+```
+
+To read every page: request again with `offset=next_offset` until `next_offset` is null.
+
+---
+
+## GET /statuses
+
+Every status text and the category we assigned it (from `src/f1whatif/status_map.csv`).
+Only `mechanical` failures are re-rolled by the luck simulator.
+
+- Parameters: none
+- Response: list of `status` (string), `category` (string: finished / mechanical / driver_error /
+  collision / other), `count` (int), most common first
+
+```
+GET /statuses
+```
+```json
+[
+  {"status": "Finished", "category": "finished", "count": 8004},
+  {"status": "+1 Lap", "category": "finished", "count": 3850},
+  {"status": "Engine", "category": "mechanical", "count": 2011},
+  ...
+]
+```
+
+---
+
+## GET /rules
+
+All points-system presets, optionally with one season's official rules.
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `season` | int | none | Also return this season's official rules (404 if unknown) |
+
+Response: list of rules, each with `name` (string), `points` (list of numbers, for 1st, 2nd, ...),
+`sprint_points` (list), `fastest_lap_bonus` (int), `fastest_lap_top` (int or null = any finisher),
+`best_n` (int or null = all races count), `description` (string).
+
+```
+GET /rules?season=2021
+```
+```json
+[
+  {"name": "p1950s", "points": [8.0, 6.0, 4.0, 3.0, 2.0], "sprint_points": [],
+   "fastest_lap_bonus": 1, "fastest_lap_top": null, "best_n": null,
+   "description": "1950s: top 5 score, +1 for fastest lap"},
+  ...
+  {"name": "official 2021", "points": [25.0, 18.0, 15.0, 12.0, 10.0, 8.0, 6.0, 4.0, 2.0, 1.0],
+   "sprint_points": [3.0, 2.0, 1.0], "fastest_lap_bonus": 1, "fastest_lap_top": 10,
+   "best_n": null, "description": "The real 2021 rules"}
+]
+```
+
+---
+
+## GET /validate
+
+Does our calculator, run with the real rules, reproduce the official final standings?
+Compares every driver's points, and the order of every driver Jolpica ranks.
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `season` | int ≥ 1991 | all of 1991 onward | One season |
+
+Response: `seasons_checked` (int), `seasons_matching` (int), `all_match` (bool), `seasons` (list of
+`season` int, `match` bool, `champion_official` string, `champion_ours` string,
+`drivers_compared` int, `differences` list of `driver_id`, `problem` ("points" or "order"),
+`official`, `ours`).
+
+Errors: 400 for a season before 1991 (re-scoring is approximate there); 404 for an unknown season.
+
+```
+GET /validate?season=2021
+```
+```json
+{
+  "seasons_checked": 1,
+  "seasons_matching": 1,
+  "all_match": true,
+  "seasons": [
+    {"season": 2021, "match": true, "champion_official": "max_verstappen",
+     "champion_ours": "max_verstappen", "drivers_compared": 21, "differences": []}
+  ]
+}
+```
+
+```
+GET /validate?season=1988
+```
+```json
+{"detail": "Validation covers 1991 onward. Before 1991, dropped scores and shared drives are not modelled, so 1988 is re-scored only approximately."}
+```
+
+---
+
+## Analysis routes (added in Phase 5)
+
+| Method | Route | Status |
+|---|---|---|
+| GET / POST | `/analysis/rescore` | Phase 5a |
+| GET | `/analysis/flips` | Phase 5a |
+| GET | `/analysis/robustness` | Phase 5b |
+| GET | `/analysis/montecarlo` | Phase 5c |
+| GET | `/analysis/montecarlo/convergence` | Phase 5c |
