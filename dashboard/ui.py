@@ -1,6 +1,9 @@
 """Shared pieces for every dashboard page: API calls with error handling,
 the "API calls used" expander, chart captions and colours."""
 
+from pathlib import Path
+from urllib.parse import quote
+
 import plotly.graph_objects as go
 import streamlit as st
 
@@ -46,15 +49,40 @@ class Calls:
 
 # Racing-inspired page decoration (our own design). Colours match .streamlit/config.toml.
 RACE_RED, ASPHALT, CARBON_LINE, LIGHT = "#E8112D", "#0E0E11", "#2C2C35", "#F1F1F3"
+
+# Our own race-car cursor (assets/car-cursor.svg), embedded in the CSS as a data URL. The numbers after
+# it are the click point (the car's nose). Links, buttons, text boxes and the Plotly charts set their own
+# cursors, so they keep the normal pointer, I-beam or crosshair: the car never makes it unclear where
+# you are pointing on a chart. Browsers that can't show it fall back to the normal arrow ("auto").
+CAR_CURSOR = "data:image/svg+xml," + quote((Path(__file__).parent / "assets" / "car-cursor.svg").read_text())
+
 STYLE = f"""
 <style>
+.stApp, [data-testid="stSidebar"] {{ cursor: url("{CAR_CURSOR}") 5 5, auto; }}
 .chequer {{ height: 10px; border-radius: 2px; margin: 0 0 0.9rem 0;
   background: repeating-conic-gradient({LIGHT} 0 25%, {ASPHALT} 0 50%) 0 0 / 10px 10px; }}
 .kicker {{ color: {RACE_RED}; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase;
   font-size: 0.8rem; border-left: 4px solid {RACE_RED}; padding-left: 0.6rem; margin-bottom: -0.4rem; }}
-.lights {{ display: flex; gap: 0.7rem; margin: 0.2rem 0 1rem 0; }}
-.lights span {{ width: 26px; height: 26px; border-radius: 50%; background: {RACE_RED};
-  box-shadow: 0 0 12px {RACE_RED}; border: 3px solid #26262E; }}
+/* Starting lights: they come on one by one, then all go out together (decoration only). */
+.lights {{ display: flex; align-items: center; gap: 0.7rem; margin: 0.2rem 0 1rem 0; }}
+.lights .light {{ width: 26px; height: 26px; border-radius: 50%; border: 3px solid #26262E;
+  background: #1F1F26;
+  animation: light-on 0.08s linear forwards, light-out 0.15s linear 3.3s forwards; }}
+.lights .light:nth-child(1) {{ animation-delay: 0.4s, 3.3s; }}
+.lights .light:nth-child(2) {{ animation-delay: 0.9s, 3.3s; }}
+.lights .light:nth-child(3) {{ animation-delay: 1.4s, 3.3s; }}
+.lights .light:nth-child(4) {{ animation-delay: 1.9s, 3.3s; }}
+.lights .light:nth-child(5) {{ animation-delay: 2.4s, 3.3s; }}
+.lights .go {{ color: {RACE_RED}; font-weight: 900; letter-spacing: 0.2em; margin-left: 0.6rem;
+  opacity: 0; animation: fade-in 0.3s ease-out 3.4s forwards; }}
+@keyframes light-on {{ to {{ background: {RACE_RED}; box-shadow: 0 0 12px {RACE_RED}; }} }}
+@keyframes light-out {{ to {{ background: #1F1F26; box-shadow: none; }} }}
+@keyframes fade-in {{ to {{ opacity: 1; }} }}
+/* People who turned on "reduce motion" in their system settings see the lights lit, without animation. */
+@media (prefers-reduced-motion: reduce) {{
+  .lights .light {{ animation: none; background: {RACE_RED}; box-shadow: 0 0 12px {RACE_RED}; }}
+  .lights .go {{ animation: none; opacity: 0; }}
+}}
 </style>
 """
 
@@ -72,8 +100,9 @@ def header(title, intro, kicker=None):
 
 
 def starting_lights():
-    """Five red starting lights (decoration on the Overview page)."""
-    st.html('<div class="lights" aria-hidden="true">' + "<span></span>" * 5 + "</div>")
+    """Five starting lights that come on one by one and then go out (decoration on the Overview page)."""
+    st.html('<div class="lights" aria-hidden="true">' + '<span class="light"></span>' * 5
+            + '<span class="go">LIGHTS OUT</span></div>')
 
 
 def caption(text):
@@ -132,6 +161,14 @@ def finish_line(fig, last_x, rows=12, cols=3):
     fig.add_annotation(x=left + width / 2, y=1.0, xref="x", yref="paper", yanchor="bottom",
                        text="🏁 Finish", showarrow=False, font=dict(size=12))
     fig.update_xaxes(range=[0.5, left + width + 0.2])
+
+
+def gap_to_leader(points):
+    """Timing-tower style gaps: 'Leader' for the first driver, then '+3 pts', '+12.5 pts', ...
+    `points` must be in finishing order (leader first)."""
+    points = list(points)
+    gaps = [points[0] - p for p in points]
+    return ["Leader" if i == 0 else f"+{g:g} pt" + ("" if g == 1 else "s") for i, g in enumerate(gaps)]
 
 
 def percent_axis(fig, axis="y", title=None):

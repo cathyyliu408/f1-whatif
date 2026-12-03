@@ -24,6 +24,7 @@ Both run on free plans that sleep when unused: the first visit can take about a 
     make api         # start the API at http://localhost:8000 (docs at /docs)
     make dashboard   # start the dashboard (needs the API running)
     make test        # run all tests
+    make benchmark   # time the pipeline at 2N and 10N -> docs/scalability_benchmark.md
 
 ## API
 `make api` starts it at http://localhost:8000. Open http://localhost:8000/docs to try every
@@ -90,6 +91,7 @@ To browse it, open `data/f1.sqlite` with the VS Code "SQLite Viewer" extension.
 - `api/` — FastAPI app
 - `dashboard/` — Streamlit app: `app.py` (menu), `views/` (one file per page), `api_client.py` (the only way it gets data)
 - `tests/` — pytest tests
+- `scripts/benchmark_scaling.py` — scalability benchmark (results in `docs/scalability_benchmark.md`)
 - `docs/` — design document, API docs, decision log
 
 ## Authors

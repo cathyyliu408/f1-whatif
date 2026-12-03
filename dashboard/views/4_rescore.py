@@ -74,18 +74,24 @@ ui.chart(fig, 460)
 ui.caption("where the lines cross is where the lead changed; the gap at the finish (🏁) decides the title. "
            "The real champion is marked ★.")
 
-# Standings, new vs official
+# Standings, new vs official, styled like a timing tower: P1, P2, ... and the gap to the leader.
 st.subheader("Standings: these rules vs official")
 new_t = pd.DataFrame(result["standings_new"])[["position", "driver_id", "driver_name", "points", "wins"]]
 off_t = pd.DataFrame(result["standings_official"])[["driver_id", "position", "points"]]
 table = new_t.merge(off_t, on="driver_id", how="left", suffixes=("", "_official"))
+table["gap"] = ui.gap_to_leader(table["points"])
 table["places_gained"] = table["position_official"] - table["position"]
-table = table.rename(columns={"position": "new position", "points": "new points",
-                              "position_official": "official position", "points_official": "official points",
-                              "places_gained": "places gained", "driver_name": "driver"})
-st.dataframe(table.drop(columns="driver_id").head(20), hide_index=True,
-             column_config={"official position": st.column_config.NumberColumn(format="%d"),
-                            "places gained": st.column_config.NumberColumn(format="%+d")})
+table["driver_name"] = [ui.name_with_mark(n, d == official) for n, d in zip(table["driver_name"], table["driver_id"])]
+table = table[["position", "driver_name", "points", "gap", "wins", "position_official", "points_official",
+               "places_gained"]]
+st.dataframe(table.head(20), hide_index=True,
+             column_config={"position": st.column_config.NumberColumn("pos", format="P%d"),
+                            "driver_name": "driver", "points": "points", "gap": "gap to leader",
+                            "position_official": st.column_config.NumberColumn("official pos", format="P%d"),
+                            "points_official": "official points",
+                            "places_gained": st.column_config.NumberColumn("places gained", format="%+d")})
+st.caption("Like a timing tower: P1 is the champion under these rules, and the gap shows how far behind each "
+           "driver finished. Small gaps at the top are the titles a different points system could flip.")
 
 # Flip grid
 st.subheader("Which titles change hands? Every season × every preset")

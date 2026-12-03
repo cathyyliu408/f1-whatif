@@ -2,7 +2,7 @@ export PYTHONPATH := src:.
 
 # These are command names, not files. Without this line, `make data` does nothing
 # because a folder called data/ already exists.
-.PHONY: data precompute api dashboard test
+.PHONY: data precompute api dashboard test benchmark
 
 data:
 	python -m f1whatif.acquire && python -m f1whatif.clean && python -m f1whatif.analyses.montecarlo && python -m f1whatif.saved
@@ -20,3 +20,8 @@ dashboard:
 
 test:
 	pytest -q
+
+# Time the pipeline at N, 2N and 10N (about 4 minutes; never changes data/f1.sqlite).
+# Writes docs/scalability_benchmark.md.
+benchmark:
+	python scripts/benchmark_scaling.py
