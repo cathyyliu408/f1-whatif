@@ -11,6 +11,12 @@ Where the API lives (first one found):
 
 Answers are cached for an hour (st.cache_data), so moving between pages or
 changing a widget back does not repeat the same request. Errors are not cached.
+
+Stale answers after an API change: Streamlit's cache key includes the code of the cached function.
+When an API route's answer gains new fields, bump the "response vN" comment in that function below:
+its old cached answers are then no longer used. (Why: on 2026-12-03 the dashboard redeployed before
+the API did, cached answers without the new driver-name fields for an hour, and two pages crashed.)
+The pages also fall back to driver IDs if a name field is missing.
 """
 
 import os
@@ -162,11 +168,13 @@ def rescore_custom(season, points, fastest_lap_bonus=0, fastest_lap_top=10, quir
 
 @st.cache_data(ttl=CACHE_SECONDS, show_spinner=False)
 def flips(rules="p2010", quirks=True):
+    # response v2: rows include champion_official_name / champion_new_name
     return get("/analysis/flips", {"rules": rules, "quirks": quirks})
 
 
 @st.cache_data(ttl=CACHE_SECONDS, show_spinner=False)
 def robustness(season=None, delta=0.2, k=1000, seed=42, curve=False, rules="official"):
+    # response v2: each season includes driver_names
     return get("/analysis/robustness", {"season": season, "delta": delta, "k": k, "seed": seed,
                                         "curve": curve or None, "rules": rules})
 

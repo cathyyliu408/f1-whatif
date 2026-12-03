@@ -105,6 +105,10 @@ grid = pd.DataFrame(grid)
 if not include_old:
     grid = grid[grid["season"] >= ui.FIRST_EXACT_SEASON]
 matrix = grid.pivot(index="preset", columns="season", values="champion_changed").astype(int)
+# Names arrived in the API later than IDs; if an answer has no names (e.g. an old cached answer while
+# the API is redeploying), show the driver ID instead of crashing.
+for name_col, id_col in [("champion_new_name", "champion_new"), ("champion_official_name", "champion_official")]:
+    grid[name_col] = grid[name_col].fillna(grid[id_col]) if name_col in grid else grid[id_col]
 hover = grid.pivot(index="preset", columns="season", values="champion_new_name")
 real = grid.pivot(index="preset", columns="season", values="champion_official_name")
 text = [[f"{s}: {real.loc[p, s]} → {hover.loc[p, s]}" if matrix.loc[p, s] else f"{s}: {real.loc[p, s]} (same)"
