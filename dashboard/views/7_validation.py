@@ -13,7 +13,7 @@ Before trusting any what-if, we check the calculator on what really happened: **
 season, does it give exactly the official final standings** (every driver's points, and the order)?
 We check every season from 1991 on. Before 1991, dropped scores and shared drives make exact matching
 impossible, so those seasons are marked approximate everywhere on this site.
-""")
+""", kicker="Scrutineering · does it match?")
 
 report = calls(api_client.validate)
 seasons = pd.DataFrame(report["seasons"])

@@ -8,7 +8,7 @@ import api_client
 import ui
 
 calls = ui.Calls()
-ui.header("Pipeline", "From the Jolpica-F1 API to this page in six stages. The numbers are live from our database.")
+ui.header("Pipeline", "From the Jolpica-F1 API to this page in six stages. The numbers are live from our database.", kicker="Pit lane · how the data gets here")
 
 info = calls(api_client.pipeline)
 tables = calls(api_client.schema)
@@ -22,7 +22,10 @@ c3.metric("Database built", info["built_at"][:10])
 
 st.graphviz_chart(f"""
 digraph {{
-  rankdir=LR; node [shape=box, style="rounded,filled", fillcolor="#E8F1F8", fontname="Helvetica"];
+  rankdir=LR; bgcolor="transparent";
+  node [shape=box, style="rounded,filled", fillcolor="#1A1A20", color="#E8112D", penwidth=2,
+        fontcolor="#F1F1F3", fontname="Helvetica"];
+  edge [color="#A9A9B3", penwidth=1.5];
   acquire [label="1. Acquire\\nJolpica-F1 API\\n(cached JSON, rate-limited)"];
   clean   [label="2. Clean\\ntypes, duplicates,\\nstatus categories,\\nhalf-points races"];
   store   [label="3. Store\\nSQLite\\n{counts['results']:,} results\\n{counts['races']:,} races"];

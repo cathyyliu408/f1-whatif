@@ -1,0 +1,23 @@
+# Dashboard look: a racing-inspired dark theme (our own design, not Formula 1's branding).
+# Streamlit reads this file when you run `make dashboard` from the repo root, and Streamlit Community
+# Cloud reads it from the repo root too. Chart colours stay the colour-blind-safe Okabe-Ito palette.
+
+[theme]
+base = "dark"
+primaryColor = "#E8112D"              # racing red: buttons, sliders, the selected page
+backgroundColor = "#0E0E11"           # asphalt
+secondaryBackgroundColor = "#1A1A20"  # carbon: inputs, tables, code boxes
+textColor = "#F1F1F3"
+borderColor = "#2C2C35"
+showWidgetBorder = true
+baseRadius = "0.3rem"                 # sharper corners than the default
+font = "Titillium Web:https://fonts.googleapis.com/css2?family=Titillium+Web:wght@400;600;700;900&display=swap"
+headingFont = "Titillium Web:https://fonts.googleapis.com/css2?family=Titillium+Web:wght@400;600;700;900&display=swap"
+headingFontWeights = [900, 700, 700]
+codeFont = "JetBrains Mono:https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&display=swap"
+metricValueFontWeight = 700
+chartCategoricalColors = ["#0072B2", "#E69F00", "#009E73", "#CC79A7", "#56B4E9", "#D55E00", "#F0E442", "#999999"]
+
+[theme.sidebar]
+backgroundColor = "#141418"
+secondaryBackgroundColor = "#1F1F26"

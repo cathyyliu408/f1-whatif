@@ -14,7 +14,8 @@ at the end of the season is champion. **How many points each place is worth has 
 (8 for a win in 1950, 10 in 1991, 25 since 2010), and cars break down.
 This site asks how much those two things decided the titles: **would the champion change under another
 points system, under a slightly different one, or if cars had not broken down?**
-""")
+""", kicker="Lights out · 1950–2025")
+ui.starting_lights()
 
 rows = calls(api_client.all_results)
 results = pd.DataFrame(rows)

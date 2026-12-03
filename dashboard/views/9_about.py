@@ -9,7 +9,7 @@ ui.header("About and limitations", """
 **F1 What-If Simulator**: a BIS 634 final project by Cathy Liu and Ashley Huang.
 It re-scores every Formula 1 championship since 1950 under different points systems, tests how robust each
 title is to small changes in the points table, and simulates away mechanical failures.
-""")
+""", kicker="Paddock notes")
 
 st.subheader("What the three analyses assume")
 st.markdown("""

@@ -13,7 +13,7 @@ Instead of another era's points table, take the real one and **change every plac
 (e.g. 25-18-15 might become 27-17-15). We make 1,000 such nearby tables per season.
 **Robustness = the share of them in which the same driver is still champion.**
 100% = the title was safe; near 50% = a small rule change could have flipped it.
-""")
+""", kicker="Analysis 2 · sensitivity")
 
 c1, c2, c3 = st.columns([2, 1, 1])
 with c1:
