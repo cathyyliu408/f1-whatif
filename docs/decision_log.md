@@ -31,3 +31,34 @@ Template:
 - Alternative considered: include the current season.
 - What it costs: the 2026 season is not in the project.
 - Why it is acceptable: a season in progress would be cached half-finished and its official standings are not final, so it cannot be validated.
+
+### 2026-12-03 — What happened: HTTP 429 during the full download
+- What we did: the full download (418 requests) received occasional HTTP 429 responses despite the 0.25 s spacing. Each succeeded on the first retry after waiting the server's Retry-After time (1–45 s); no page failed.
+- Alternative considered: slowing down to 1 request per second.
+- What it costs: a few extra minutes of waiting.
+- Why it is acceptable: Jolpica's effective burst limit is stricter than the published 4/s; the backoff handled it and the cache means we never need the full download again.
+
+### 2026-12-03 — Status categories (agreed by Cathy and Ashley)
+- What we did: each of the 136 status texts maps to one of finished / mechanical / driver_error / collision / other in src/f1whatif/status_map.csv (reviewed by hand; 30 ambiguous rows carry a review note). Three group decisions:
+  1. "Retired" → other: the cause is not stated.
+  2. Punctures, tyre failures and debris → other: bad luck, but not the car breaking down.
+  3. Team errors (Out of fuel, Wheel nut, Refuelling, Fuel rig) → mechanical: not the driver's fault.
+- Alternative considered: "Retired" → mechanical; punctures → mechanical.
+- What it costs: from 2023 Jolpica labels almost every DNF just "Retired" (2023: 40 of 50, 2024: 43 of 47, 2025: 46 of 55), so those seasons have almost no mechanical DNFs and the luck simulator cannot measure luck for them. Collisions never record who was at fault.
+- Why it is acceptable: calling "Retired" mechanical would re-roll crashes as if they were breakdowns, which is worse than admitting we do not know. We state the 2023–2025 limitation on the dashboard, and collisions are an optional Monte Carlo setting.
+
+### 2026-12-03 — Detecting half-points and double-points races
+- What we did: for each race, divide each scorer's official points by that era's table value. Flag the race (0.5 or 2.0) only when the winner's ratio AND the median ratio of all scorers round to the same factor.
+- Alternative considered: winner's points ÷ table winner points only (the original plan).
+- What it costs: races where the two disagree are left at 1 and listed for a human (8 races: 1950s shared drives such as the Indianapolis 500, and Brazil 1983 where 2nd place was disqualified and not reassigned).
+- Why it is acceptable: the winner-only rule falsely flagged the 1953 and 1955 Indianapolis 500s (shared drives split points among finishers). The combined rule finds exactly the 7 known cases, checked by hand: Spain 1975, Austria 1975, Monaco 1984, Australia 1991, Malaysia 2009 (all 0.5), Abu Dhabi 2014 (2.0), Belgium 2021 (0.5). All unclear races are before 1991, which is labelled approximate anyway.
+
+### 2026-12-03 — Small additions to the planned schema
+- What we did: added results.car_number (in the 1950s one driver could drive two cars in the same race, so driver + race is not unique) and a meta table holding data_version, a fingerprint of the raw files + status map that the Monte Carlo cache will use to detect stale results. Six raw rows have the car number written as the text "None"; we store NULL.
+- Alternative considered: drop duplicate driver rows; no data version.
+- What it costs: one extra column and a tiny table.
+- Why it is acceptable: dropping rows would lose real results; without a version, cached simulations could silently use old data.
+
+### 2026-12-03 — Check: summed points equal official standings (1991–2025)
+- What we did: summed each driver's official race + sprint points per season and compared them with official_standings.
+- Result: zero mismatches for every season from 1991 to 2025. This confirms the download and flattening are complete before we write our own scoring in Phase 3.

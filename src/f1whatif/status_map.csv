@@ -1,0 +1,137 @@
+status,category,count_all,count_1991_on,review_note
+Finished,finished,8004,5787,
++1 Lap,finished,3850,2568,
+Engine,mechanical,2011,667,
++2 Laps,finished,1593,796,
+Accident,driver_error,1047,292,"single-car crash usually, but some multi-car crashes are labelled Accident"
+Collision,collision,833,611,never says who caused it; Monte Carlo can optionally count collisions as bad luck
+Gearbox,mechanical,805,380,
+Spun off,driver_error,792,485,"driver error, though sometimes caused by a failure or oil on track"
++3 Laps,finished,731,270,
+Suspension,mechanical,431,136,
++4 Laps,finished,405,116,
+Transmission,mechanical,321,93,
+Electrical,mechanical,315,125,
+Lapped,finished,297,297,
+Brakes,mechanical,250,118,
+Retired,other,248,217,"generic label; 2023-2025 use it for almost every DNF, cause unknown"
+Withdrew,other,246,38,"pre-race withdrawal, cause not stated"
++5 Laps,finished,221,42,
+Clutch,mechanical,214,49,
+Not classified,other,172,7,
+Fuel system,mechanical,155,21,
++6 Laps,finished,153,18,
+Disqualified,other,153,58,
+Turbo,mechanical,146,6,
+Hydraulics,mechanical,138,137,
+Overheating,mechanical,130,19,
+Ignition,mechanical,128,2,
+Oil leak,mechanical,123,29,
+Throttle,mechanical,111,47,
+Out of fuel,mechanical,100,17,"team strategy/fuel calculation error, not a breakdown"
++7 Laps,finished,99,8,
+Halfshaft,mechanical,99,17,
+Wheel,mechanical,88,39,usually a loose wheel after a pit stop (team error) or wheel failure
+Oil pressure,mechanical,87,13,
+Fuel pump,mechanical,66,9,
+Differential,mechanical,61,11,
+Tyre,other,55,20,"tyre failure: could be the tyre supplier, debris or driver overuse"
+Handling,mechanical,54,7,"car handling problem, vague"
++8 Laps,finished,52,4,
+Fuel leak,mechanical,50,4,
+Steering,mechanical,47,18,
+Collision damage,collision,47,47,retired later because of contact damage
+Radiator,mechanical,42,5,
+Puncture,other,41,25,often debris on track (bad luck) rather than a car failure
+Power Unit,mechanical,41,41,
++9 Laps,finished,38,2,
+Wheel bearing,mechanical,37,7,
+Injection,mechanical,36,1,
+Fuel pressure,mechanical,35,28,
++10 Laps,finished,32,2,
+Water leak,mechanical,32,12,
+Physical,other,31,10,
+Alternator,mechanical,31,12,
+Exhaust,mechanical,30,11,
+Chassis,mechanical,29,2,
+Mechanical,mechanical,28,26,vague; assumed mechanical
+Magneto,mechanical,26,0,
+Driveshaft,mechanical,25,24,
+Axle,mechanical,22,0,
+Heat shield fire,mechanical,19,6,usually mechanical
++11 Laps,finished,17,3,
+Battery,mechanical,17,7,
+Oil pump,mechanical,14,1,
+Distributor,mechanical,14,0,
+Power loss,mechanical,14,14,
++13 Laps,finished,13,0,
+Injury,other,13,9,
++12 Laps,finished,12,1,
+Oil pipe,mechanical,12,0,
++14 Laps,finished,12,1,
+Broken wing,other,11,6,often contact damage
+Electronics,mechanical,11,11,
+Vibrations,mechanical,10,7,
+Driver unwell,other,10,0,
++15 Laps,finished,9,0,
+Rear wing,mechanical,9,9,usually a structural failure
+Wheel nut,mechanical,9,9,usually a pit stop error by the team
+Did not start,other,9,9,includes cars that failed before the start; position W
+Excluded,other,8,2,
+Water pressure,mechanical,8,8,
++16 Laps,finished,7,0,
++17 Laps,finished,7,1,
+Water pump,mechanical,7,1,
+Injured,other,7,4,
+Supercharger,mechanical,5,0,
+Front wing,other,5,5,often contact damage
+ERS,mechanical,5,5,
++19 Laps,finished,4,0,
++22 Laps,finished,4,0,
++18 Laps,finished,4,0,
++24 Laps,finished,4,0,
+Fuel,mechanical,4,4,
+Pneumatics,mechanical,4,4,
+Technical,mechanical,4,4,vague; assumed mechanical
+Water pipe,mechanical,3,0,
++25 Laps,finished,3,0,
+Fuel pipe,mechanical,3,0,
+Fatal accident,other,3,0,
+Spark plugs,mechanical,3,1,
+Fire,mechanical,3,2,cause not stated; usually a mechanical failure
+Wheel rim,mechanical,3,3,wheel failure
+Undertray,mechanical,3,3,floor damage/failure
+Oil line,mechanical,2,1,
+Stalled,driver_error,2,1,
+Safety concerns,other,2,2,
+Fuel rig,mechanical,2,2,pit stop refuelling problem (team error)
+Safety,other,2,2,
+Drivetrain,mechanical,2,2,
+Track rod,mechanical,2,2,
+Damage,other,2,2,"damage, cause not stated (often contact)"
+Illness,other,2,2,
++20 Laps,finished,1,0,
++46 Laps,finished,1,0,
++30 Laps,finished,1,0,
++44 Laps,finished,1,0,
++21 Laps,finished,1,0,
++23 Laps,finished,1,0,
++29 Laps,finished,1,0,
+Eye injury,other,1,0,
+CV joint,mechanical,1,0,
+Safety belt,mechanical,1,1,equipment failure
+Underweight,other,1,1,
+Not restarted,other,1,1,
+Crankshaft,mechanical,1,1,
+Launch control,mechanical,1,1,
+Engine fire,mechanical,1,1,
++26 Laps,finished,1,1,
+Tyre puncture,other,1,1,same as Puncture
+Refuelling,mechanical,1,1,pit stop refuelling problem (team error)
+Driver Seat,mechanical,1,1,equipment failure
++42 Laps,finished,1,1,
+Engine misfire,mechanical,1,1,
+Brake duct,mechanical,1,1,
+Seat,mechanical,1,1,equipment failure
+Debris,other,1,1,"hit debris: bad luck, not a car failure"
+Cooling system,mechanical,1,1,
