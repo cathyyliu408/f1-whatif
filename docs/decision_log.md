@@ -128,7 +128,11 @@ Template:
 ### 2026-12-04 — Analysis 1: results found
 - Built-in check: re-scoring 1991–2025 with the real rules never changes the champion (tau > 0.99 everywhere).
 - Titles that change hands from 1991 on: 2008 Hamilton → Massa under 1991–2002 and 1950s/1961–1990 rules (Massa had more wins); 1994 Schumacher → Hill under most other systems; 1999 Häkkinen → Irvine under the 2003–2009 and 2010 tables; 2016 Rosberg → Hamilton and 2025 Norris → Verstappen under 1991–2002 rules.
-- TODO(us): which of these surprised us, and why.
+- Reflection: the flips are not random; each one follows from *how* a driver collected points.
+  - 1999 surprised us most: Irvine won fewer races (4 vs 5) but beats Häkkinen by 21 points under the 2010 table (237 vs 216). Häkkinen retired 5 times, Irvine once, and Irvine had five 4th–6th places. The 2010 table pays 12/10/8 for those places (1991–2002 paid 3/2/1), so it rewards consistency more than wins.
+  - 2008 goes the other way: Massa had more wins (6 vs 5), so tables that pay mostly for winning (1950s, 1961–1990, 1991–2002) make him champion.
+  - 2016 and 2025 under the 1991–2002 table are exact ties on points (136–136 and 165–165), decided by countback: Hamilton and Verstappen had one more win each. A title decided only by the tie-break rule shows how close those seasons were.
+  - 1994 was the least surprising: Schumacher started only 14 of 16 races and was disqualified twice, yet still won by 1 point, so almost any other table gives the title to Hill (252 vs 236 under the 2010 table).
 
 ### 2026-12-04 — Analysis 1: cumulative-points chart ignores dropped scores
 - What we did: the race-by-race chart adds up points as they were won; a custom best_n rule only affects final totals.
@@ -154,7 +158,10 @@ Template:
 - 25 of the 35 titles from 1991 on are fully robust (100%).
 - Most fragile: 2007 Räikkönen 56% (Hamilton 30%, Alonso 14%), 2003 Schumacher 57%, 2012 Vettel 59%, 2025 Norris 62%, 1994 Schumacher 65%, 2008 Hamilton 72%.
 - 2008 curve: 99% at ±5%, 87% at ±10%, 72% at ±20%, 54% at ±50%: even small changes to the table put Hamilton's title at risk.
-- TODO(us): what this says about which titles were "deserved", and anything that surprised us.
+- Reflection: robustness measures how much a title depended on the exact points table, not whether it was deserved. A title can be fragile because two drivers were genuinely close.
+  - What surprised us is that the winning margin alone doesn't predict robustness. 2008 and 2007 were both won by 1 point, but 2008 is 72% robust and 2007 56%. 2010 (4 points) is 96% robust, while 2012 (3 points) is only 59%. 2016 (5 points) is 83%, below 1999 (2 points) at 92.5%. What matters is whether the rival scored in a different way, through more wins or more minor places, so that reweighting the places helps them.
+  - The fragile titles (2007, 2003, 2012, 2025, 1994, 2008) are the famous last-race deciders, which reassured us that the method measures something real.
+  - Our view: a title at 100% (25 of 35 since 1991) was won clearly enough that the choice of points table didn't matter. A title near 55–65% was decided by the rules as much as by the racing, which doesn't make it undeserved, because everyone raced under the same known rules.
 
 ### 2026-12-04 — Analysis 3: what a re-rolled result is drawn from
 - What we did: a result lost to bad luck gets a finishing position drawn at random from the positions the same driver actually finished in that season (bootstrap). Drivers with fewer than 3 finishes also use their teammate's finishes. Option `method=median`: always their middle finish.
@@ -190,7 +197,11 @@ Template:
 - Luckiest titles (real champion's probability): 2016 Rosberg 4% (Hamilton 96%), 2003 Schumacher 9% (Räikkönen 49%, Montoya 42%), 2008 Hamilton 18% (Massa 82%), 2009 Button 30% (Vettel 70%), 1991 Senna 40% (Mansell 60%), 1993 Prost 64%, 1994 Schumacher 71%, 1999 Häkkinen 76%.
 - 23 of the 35 titles stay at 99% or more (17 at exactly 100%, including 2023–2025, see the data limit above).
 - 2008 is fragile in both analyses: 72% robust to the points table, 18% luck index.
-- TODO(us): which results we believe and which we don't (e.g. does 2003 really say Schumacher was lucky?), and what surprised us.
+- Reflection: we believe the results where one or two specific failures decided a close title. We are more cautious where the whole field's re-rolls drive the answer.
+  - Believable: 2016 (Hamilton's Malaysia engine failure, re-rolled, gives him about 17 points and the title in 96% of simulations), 2008 (Massa's Australia engine failure in a 1-point season) and 2009 (Vettel re-rolls a suspension failure and an engine failure; his mean rises from 84 to 93, Button's actual total is 95).
+  - Not fully believable, 2003: Schumacher had no mechanical retirement to re-roll, yet his average falls from 93 to 83 points, because 79 re-rolled results across the field are put in ahead of him in some races and push him down. Räikkönen's average also falls (91 to 87), but less. So the 9% says "in a season with fewer breakdowns for everyone, Schumacher's 2-point margin disappears", not that he was lucky in the usual sense. 1991 is similar: Senna's average falls from 96 to 85 while Mansell's three re-rolled failures lift him from 72 to 87.
+  - What surprised us: the insert-and-shift rule makes re-rolls cost the leaders points, not only gain points for the driver who broke down. A frontrunner with few breakdowns of their own can still lose a lot. That is a real effect (fewer breakdowns ahead means fewer places gained), but it makes the luck index for seasons with many breakdowns (1990s–early 2000s) partly a measure of how unreliable the whole field was.
+  - Data limit we would fix with more time: 2023–2025 label retirements only "Retired", so their 100% means nothing.
 
 ### 2026-12-04 — Dashboard: FastAPI + Streamlit instead of Flask
 - What we did: kept FastAPI for the API and built the dashboard in Streamlit (Plotly charts). The instructor said Flask is optional.
@@ -212,4 +223,7 @@ Template:
 - What we did: Okabe-Ito colour-blind-safe palette; the real champion is always orange AND marked "★ real champion" in the legend or label; every axis has a title with units; every chart has a one-line "What to look for" caption; chart titles are written above the charts.
 - Choices of chart: line chart of cumulative points (shows when a title was decided, which a final-standings bar hides); heatmap for the flip grid (season × points system at a glance); bars with 95% error bars for title chances; overlaid histograms for the top two's final points; convergence line on a log scale.
 - Testing: tests/test_dashboard.py runs every page with Streamlit's AppTest against our real API in-process (FastAPI's TestClient instead of HTTP), and checks the API-down message, the 422 message for a bad custom table, and that each page lists its API calls.
-- TODO(us): which chart we would change after seeing it with real users, and why.
+- Reflection: we haven't tested the dashboard with outside users yet. These are the changes from our own walkthrough, to check with a classmate before the defense.
+  - Luck simulator histogram: the two overlaid distributions mix into a brown area where they overlap, which makes it hard to see whose bars are whose. We would draw them as outlines (step lines) or side by side, using the same orange and blue.
+  - Flip grid and the robustness "who wins" table: hover text and table rows show driver IDs (`hamilton`, `massa`) instead of full names, because those API routes return only IDs. We would add names to the API responses.
+  - Overview "How did races end?" stacked area: the thin bands (collision, driver error) are hard to compare over time. Small multiples (one line per category) would be easier to read.
