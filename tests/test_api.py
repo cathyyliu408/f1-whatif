@@ -157,3 +157,13 @@ def test_convergence_uses_the_selected_settings():
 def test_luck_other_does_not_reroll_disqualifications():
     body = client.get("/analysis/montecarlo", params={"season": 2024, "luck": "other", "n": 100}).json()
     assert all(r["status"] not in ("Disqualified", "Excluded", "Underweight") for r in body["rerolls"])
+
+
+def test_flips_and_robustness_include_driver_names():
+    """The dashboard shows names, not IDs like 'hamilton', in the flip grid and the robustness table."""
+    flips = client.get("/analysis/flips", params={"rules": "p1991_2002"}).json()
+    row = next(r for r in flips["seasons"] if r["season"] == 2008)
+    assert (row["champion_official_name"], row["champion_new_name"]) == ("Lewis Hamilton", "Felipe Massa")
+    rob = client.get("/analysis/robustness", params={"season": 2007}).json()["seasons"][0]
+    assert set(rob["driver_names"]) == set(rob["title_share"])
+    assert rob["driver_names"]["raikkonen"] == "Kimi Räikkönen"

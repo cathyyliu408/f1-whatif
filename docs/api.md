@@ -392,7 +392,8 @@ the champion changes. Used for the dashboard's seasons × points-systems grid (o
 
 Response: `rules` (string), `quirks` (bool), `seasons_checked` (int), `flips_count` (int, all seasons),
 `flips_count_exact` (int, 1991 onward only), `seasons` (list of `season`, `approximate`,
-`champion_official`, `champion_new`, `champion_changed`, `kendall_tau_top10`).
+`champion_official`, `champion_new` (driver IDs), `champion_official_name`, `champion_new_name` (full names),
+`champion_changed`, `kendall_tau_top10`).
 
 Errors: 422 unknown `rules` name. Takes about 0.6 s (76 seasons).
 
@@ -409,9 +410,11 @@ GET /analysis/flips?rules=p2010
   "seasons": [
     ...
     {"season": 1994, "approximate": false, "champion_official": "michael_schumacher",
-     "champion_new": "damon_hill", "champion_changed": true, "kendall_tau_top10": 0.9111},
+     "champion_new": "damon_hill", "champion_official_name": "Michael Schumacher",
+     "champion_new_name": "Damon Hill", "champion_changed": true, "kendall_tau_top10": 0.9111},
     {"season": 1995, "approximate": false, "champion_official": "michael_schumacher",
-     "champion_new": "michael_schumacher", "champion_changed": false, "kendall_tau_top10": 0.7778},
+     "champion_new": "michael_schumacher", "champion_official_name": "Michael Schumacher",
+     "champion_new_name": "Michael Schumacher", "champion_changed": false, "kendall_tau_top10": 0.7778},
     ...
   ]
 }
@@ -440,7 +443,7 @@ The reference champion is the champion under the unchanged table (with `rules=of
 
 Response: `rules`, `quirks`, `delta`, `k`, `seed`, `seasons` (list of `season` int, `approximate` bool,
 `champion_reference` string, `champion_name` string, `robustness` float 0–1, `title_share` object:
-driver_id → share of tables that driver won), `curve` (list of `delta`, `robustness`; null unless `curve=true`).
+driver_id → share of tables that driver won, `driver_names` object: driver_id → full name), `curve` (list of `delta`, `robustness`; null unless `curve=true`).
 
 Built-in check: `delta=0` gives robustness 1.0 for every season.
 
@@ -456,7 +459,8 @@ GET /analysis/robustness?season=2008&curve=true
   "seasons": [
     {"season": 2008, "approximate": false, "champion_reference": "hamilton",
      "champion_name": "Lewis Hamilton", "robustness": 0.723,
-     "title_share": {"hamilton": 0.723, "massa": 0.277}}
+     "title_share": {"hamilton": 0.723, "massa": 0.277},
+     "driver_names": {"hamilton": "Lewis Hamilton", "massa": "Felipe Massa"}}
   ],
   "curve": [
     {"delta": 0.0, "robustness": 1.0}, {"delta": 0.05, "robustness": 0.992},
@@ -480,10 +484,12 @@ Every season (abridged):
     ...
     {"season": 2007, "approximate": false, "champion_reference": "raikkonen",
      "champion_name": "Kimi Räikkönen", "robustness": 0.564,
-     "title_share": {"raikkonen": 0.564, "hamilton": 0.296, "alonso": 0.14}},
+     "title_share": {"raikkonen": 0.564, "hamilton": 0.296, "alonso": 0.14},
+     "driver_names": {"raikkonen": "Kimi Räikkönen", "hamilton": "Lewis Hamilton", "alonso": "Fernando Alonso"}},
     ...
     {"season": 2023, "approximate": false, "champion_reference": "max_verstappen",
-     "champion_name": "Max Verstappen", "robustness": 1.0, "title_share": {"max_verstappen": 1.0}},
+     "champion_name": "Max Verstappen", "robustness": 1.0, "title_share": {"max_verstappen": 1.0},
+     "driver_names": {"max_verstappen": "Max Verstappen"}},
     ...
   ],
   "curve": null

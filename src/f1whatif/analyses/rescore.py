@@ -124,6 +124,9 @@ def flips(conn, rules_for_season, quirks=True, seasons=None):
     rows = []
     for season in seasons:
         r = rescore(conn, season, rules_for_season(season), quirks, include_chart=False)
+        names = {row["driver_id"]: row["driver_name"] for row in r["standings_official"] + r["standings_new"]}
         rows.append({k: r[k] for k in ("season", "approximate", "champion_official", "champion_new",
-                                       "champion_changed", "kendall_tau_top10")})
+                                       "champion_changed", "kendall_tau_top10")}
+                    | {"champion_official_name": names.get(r["champion_official"], r["champion_official"]),
+                       "champion_new_name": names.get(r["champion_new"], r["champion_new"])})
     return rows

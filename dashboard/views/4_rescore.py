@@ -105,8 +105,8 @@ grid = pd.DataFrame(grid)
 if not include_old:
     grid = grid[grid["season"] >= ui.FIRST_EXACT_SEASON]
 matrix = grid.pivot(index="preset", columns="season", values="champion_changed").astype(int)
-hover = grid.pivot(index="preset", columns="season", values="champion_new")
-real = grid.pivot(index="preset", columns="season", values="champion_official")
+hover = grid.pivot(index="preset", columns="season", values="champion_new_name")
+real = grid.pivot(index="preset", columns="season", values="champion_official_name")
 text = [[f"{s}: {real.loc[p, s]} → {hover.loc[p, s]}" if matrix.loc[p, s] else f"{s}: {real.loc[p, s]} (same)"
          for s in matrix.columns] for p in matrix.index]
 fig = go.Figure(go.Heatmap(z=matrix.values, x=matrix.columns, y=[labels[p] for p in matrix.index],

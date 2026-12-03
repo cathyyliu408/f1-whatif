@@ -334,6 +334,8 @@ class FlipRow(BaseModel):
     approximate: bool
     champion_official: str
     champion_new: str
+    champion_official_name: str
+    champion_new_name: str
     champion_changed: bool
     kendall_tau_top10: float
 
@@ -413,6 +415,7 @@ class SeasonRobustness(BaseModel):
     champion_name: str
     robustness: float
     title_share: dict[str, float]
+    driver_names: dict[str, str]
 
 
 class CurvePoint(BaseModel):
