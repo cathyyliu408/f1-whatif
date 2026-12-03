@@ -5,6 +5,7 @@ Question: if cars had not broken down, who would have won the title?
 One simulated season:
   1. Take every "bad luck" result: a driver who did NOT finish (not classified)
      and whose status category is in `luck` (default: mechanical, e.g. "Engine").
+     Penalties (Disqualified, Excluded, Underweight) are never re-rolled: they are not luck.
   2. Give that driver a finishing position instead:
        method="bootstrap": a random draw from the positions they actually
                            finished in that season (their real form);
@@ -78,9 +79,17 @@ def finish_pool(results, driver, constructor, rnd):
     return own + mates, True
 
 
+# Penalties are never bad luck, whatever `luck` says: these statuses are in the category "other",
+# so ticking "other" used to re-roll them (e.g. Russell's disqualification, Belgium 2024; found by an
+# outside review). 61 results from 1991 on. "Underweight" = the car failed the weight check and was
+# disqualified.
+PENALTIES = {"Disqualified", "Excluded", "Underweight"}
+
+
 def rerolls_for(results, luck):
     """The bad-luck results: one dict per result with the pool of positions to draw from."""
-    bad = results[(results["classified"] == 0) & results["status_category"].isin(luck)]
+    bad = results[(results["classified"] == 0) & results["status_category"].isin(luck)
+                  & ~results["status"].isin(PENALTIES)]
     out = []
     for row in bad.itertuples():
         pool, used_teammate = finish_pool(results, row.driver_id, row.constructor_id, row.round)

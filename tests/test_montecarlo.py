@@ -211,3 +211,12 @@ def test_wilson_interval_is_never_zero_width():
     assert 0.999 < low < 1.0 and high == pytest.approx(1.0)
     low, high = mc.confidence_interval(0.1839, 10_000)
     assert low < 0.1839 < high and high - low < 0.02
+
+
+def test_penalties_are_never_rerolled(conn):
+    """Second outside-review case: with luck=other, Russell's Belgium 2024 disqualification was re-rolled."""
+    out = mc.simulate(conn, 2024, luck=("other", "mechanical", "collision", "driver_error"), n=100)
+    assert not [r for r in out["rerolls"] if r["status"] in mc.PENALTIES]
+    assert {"round": 14, "driver_id": "russell", "status": "Disqualified"} not in out["rerolls"]
+    results, _ = scoring.load_season(conn, 2008)
+    assert all(r["status"] not in mc.PENALTIES for r in mc.rerolls_for(results, ["other"]))

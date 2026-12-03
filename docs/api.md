@@ -506,7 +506,7 @@ GET /analysis/robustness?curve=true
 Seasons from 1991 on only.
 
 One simulated season: every result lost to bad luck (driver not classified, status category in `luck`)
-gets a finishing position instead: a random draw from the positions that driver actually finished in that
+except penalties (Disqualified, Excluded, Underweight, which are never re-rolled) gets a finishing position instead: a random draw from the positions that driver actually finished in that
 season (`method=bootstrap`), or the middle one of them (`method=median`). A driver with fewer than 3
 finishes also uses their teammate's. The driver is put in at that position and everyone at or below it
 moves down one place (several in one race: one at a time, in random order). The real fastest-lap holder
@@ -527,7 +527,7 @@ This is repeated `n` times.
 |---|---|---|---|
 | `season` | int, required | — | Season, 1991 or later |
 | `rules` | preset name | `official` | Points system for scoring each simulation |
-| `luck` | list | `mechanical` | What counts as bad luck: `mechanical`, `collision`, `driver_error`, `other`, or `none`. Repeat to combine: `luck=mechanical&luck=collision` |
+| `luck` | list | `mechanical` | What counts as bad luck: `mechanical`, `collision`, `driver_error`, `other`, or `none`. Repeat to combine: `luck=mechanical&luck=collision`. Penalties (Disqualified, Excluded, Underweight) are in `other` but are never re-rolled |
 | `method` | `bootstrap` / `median` | `bootstrap` | Random draw from the driver's own finishes, or their middle finish |
 | `n` | int 100–20000 | 10000 | Number of simulated seasons |
 | `seed` | int ≥ 0 | 42 | Random seed: the same seed always gives the same answer |

@@ -30,7 +30,7 @@ with st.form("luck_form"):
         luck = [cat for cat, label, default in [("mechanical", "Mechanical failure", True),
                                                 ("collision", "Collision", False),
                                                 ("driver_error", "Driver error (spin, crash)", False),
-                                                ("other", "Other / unknown ('Retired')", False)]
+                                                ("other", "Other / unknown ('Retired'; not disqualifications)", False)]
                 if st.checkbox(label, default, key=f"luck_{cat}")]
     with c3:
         method = st.radio("Replacement finish", ["bootstrap", "median"], key="luck_method",

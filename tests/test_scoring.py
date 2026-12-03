@@ -132,3 +132,23 @@ def test_scaling_the_table_never_changes_the_order(factor):
             assert scaled["driver_id"].tolist() == base["driver_id"].tolist(), (season, factor)
             if season == 2016:
                 assert scaled.iloc[0]["driver_id"] == "rosberg"     # 385 vs 380 under the 2010 table
+
+
+def test_tiny_differences_on_top_of_a_tie_still_count():
+    """Second outside-review case: 1991-2002 table + 1e-9 x the 2010 table. Rosberg and Hamilton tie
+    on the 1991-2002 part (136 each); the tiny extra (0.000000385 vs 0.000000380) must decide it."""
+    import sqlite3
+    from f1whatif import db
+    if not db.db_path().exists():
+        pytest.skip("data/f1.sqlite not found; run `make data` first")
+    table = [a + 1e-9 * b for a, b in zip([10, 6, 4, 3, 2, 1, 0, 0, 0, 0], [25, 18, 15, 12, 10, 8, 6, 4, 2, 1])]
+    with sqlite3.connect(db.db_path()) as conn:
+        results, _ = scoring.load_season(conn, 2016)
+    standings = scoring.score_season(results, Rules("tiny", table))
+    assert standings.iloc[0]["driver_id"] == "rosberg"
+
+
+def test_exact_totals_treat_decimals_as_written():
+    """0.1 + 0.2 is not 0.3 in floating point; the exact totals must say they are equal."""
+    totals = scoring.exact_totals(["a", "a", "b"], [0.1, 0.2, 0.3])
+    assert totals["a"] == totals["b"]

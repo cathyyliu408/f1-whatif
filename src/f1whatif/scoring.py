@@ -15,6 +15,9 @@ then most 3rds, and so on. If still tied, the driver who achieved their best
 result earlier in the season ranks higher.
 """
 
+from collections import defaultdict
+from fractions import Fraction
+
 import numpy as np
 import pandas as pd
 
@@ -94,19 +97,22 @@ def score_season(results, rules, sprints=None, quirks=True):
                   .pipe(lambda d: d.assign(points=np.where(d["rank"] < rules.best_n, d["points"], 0.0))))
 
     totals = scored.groupby("driver_id")["points"].sum()
+    exact = exact_totals(scored["driver_id"], scored["points"])
 
     if rules.sprint_points and sprints is not None and len(sprints):
-        sprint = pd.Series(table_points(sprints["finish_pos"], sprints["classified"], rules.sprint_points),
-                           index=sprints["driver_id"]).groupby(level=0).sum()
+        sprint_points = table_points(sprints["finish_pos"], sprints["classified"], rules.sprint_points)
+        sprint = pd.Series(sprint_points, index=sprints["driver_id"]).groupby(level=0).sum()
         totals = totals.add(sprint, fill_value=0)
+        exact = exact_totals(sprints["driver_id"], sprint_points, exact)
 
     standings = totals.rename("points").reset_index()
-    # Rank on the exact totals; round only for display at the very end. (Rounding first made two tiny
-    # but different totals equal, so countback picked the wrong champion: found by an outside review.)
-    # Floating-point sums can differ in the 15th digit, so compare totals relative to the largest
-    # total, to 9 digits: this works the same for a 25-point table and a 0.0000025-point table.
-    scale = standings["points"].abs().max() or 1.0
-    standings["points_exact"] = (standings["points"] / scale).round(9)
+    # Rank on EXACT totals (fractions), never on rounded or floating-point ones. An outside review showed
+    # two ways floats go wrong: rounding made 0.0000385 and 0.000038 equal, and with tiny extra points
+    # (136.000000385 vs 136.000000380) any rounding tolerance still created a false tie, so countback
+    # picked the wrong champion. With fractions, a tie means the totals are truly equal.
+    # points_exact = rank of the exact total (0 = lowest), so pandas can sort it like a number.
+    levels = {value: i for i, value in enumerate(sorted(set(exact.values())))}
+    standings["points_exact"] = standings["driver_id"].map(lambda d: levels[exact[d]])
     names = results.drop_duplicates("driver_id").set_index("driver_id")["driver_name"]
     standings["driver_name"] = standings["driver_id"].map(names)
 
@@ -133,6 +139,19 @@ def score_season(results, rules, sprints=None, quirks=True):
     standings["position"] = np.arange(1, len(standings) + 1)
     standings["points"] = standings["points"].round(3)          # for display only
     return standings[["position", "driver_id", "driver_name", "points", "wins"]]
+
+
+def exact_totals(driver_ids, points, totals=None):
+    """Add up points per driver exactly, as fractions.
+
+    Fraction(repr(x)) is the number as written: 0.1 becomes exactly 1/10, so 0.1 + 0.2 == 0.3 here,
+    which is not true for floats. Real points (1, 0.5, 25 ...) are exact either way; this matters only
+    for custom tables with decimals or very small values.
+    """
+    totals = defaultdict(Fraction) if totals is None else totals
+    for driver, value in zip(driver_ids, points):
+        totals[driver] += Fraction(repr(float(value)))
+    return totals
 
 
 def champion(standings):
