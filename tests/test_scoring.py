@@ -112,3 +112,23 @@ def test_identical_countback_earlier_best_result_wins():
                       (2, "x", 1, None, 1.0), (2, "y", 2, None, 1.0), (2, "c", 3, None, 1.0)])
     order = scoring.score_season(results, SIMPLE)["driver_id"].tolist()
     assert order.index("d") < order.index("c")
+
+
+# ---------------------------------------------------------------------------
+# Found by the outside (Codex) review: rank on exact totals, round only for display
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize("factor", [1e-7, 1, 1e7])
+def test_scaling_the_table_never_changes_the_order(factor):
+    """Multiplying every value of a pure race table by a positive number must keep the same order."""
+    import sqlite3
+    from f1whatif import db
+    if not db.db_path().exists():
+        pytest.skip("data/f1.sqlite not found; run `make data` first")
+    with sqlite3.connect(db.db_path()) as conn:
+        for season in (2016, 2008, 1994):
+            results, _ = scoring.load_season(conn, season)
+            base = scoring.score_season(results, Rules("base", rules.PRESETS["p2010"].points))
+            scaled = scoring.score_season(results, Rules("scaled", [p * factor for p in rules.PRESETS["p2010"].points]))
+            assert scaled["driver_id"].tolist() == base["driver_id"].tolist(), (season, factor)
+            if season == 2016:
+                assert scaled.iloc[0]["driver_id"] == "rosberg"     # 385 vs 380 under the 2010 table

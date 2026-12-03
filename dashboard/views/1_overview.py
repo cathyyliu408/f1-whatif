@@ -17,18 +17,17 @@ points system, under a slightly different one, or if cars had not broken down?**
 """, kicker="Lights out · 1950–2025")
 ui.starting_lights()
 
-rows = calls(api_client.all_results)
-results = pd.DataFrame(rows)
+# One request: the API counts races, drivers and results per season (GET /data/summary), so this page
+# stays fast however much data there is (it used to download all 25,873 rows in 26 pages).
+summary = calls(api_client.summary)
 status_table = calls(api_client.statuses)
-
-per_season = results.groupby("season").agg(races=("round", "nunique"), drivers=("driver_id", "nunique"),
-                                            results=("driver_id", "size")).reset_index()
+per_season = pd.DataFrame(summary["per_season"])
 
 c1, c2, c3, c4 = st.columns(4)
-c1.metric(f"Seasons ({results['season'].min()}–{results['season'].max()})", results["season"].nunique())
-c2.metric("Races", f"{per_season['races'].sum():,}")
-c3.metric("Race results", f"{len(results):,}")
-c4.metric("Drivers", f"{results['driver_id'].nunique():,}")
+c1.metric(f"Seasons ({summary['first_season']}–{summary['last_season']})", summary["seasons"])
+c2.metric("Races", f"{summary['races']:,}")
+c3.metric("Race results", f"{summary['results']:,}")
+c4.metric("Drivers", f"{summary['drivers']:,}")
 
 st.subheader("How big was each season?")
 left, right = st.columns(2)
@@ -45,8 +44,9 @@ with right:
     ui.caption("the 1950s had many one-off entries (including the Indianapolis 500); since the 1990s about 20–35.")
 
 st.subheader("How did races end?")
-shares = (results.groupby(["season", "status_category"]).size().unstack(fill_value=0)
+shares = (pd.DataFrame(list(per_season["by_category"]), index=per_season["season"]).fillna(0)
           .reindex(columns=ui.CATEGORY_ORDER, fill_value=0))
+shares.index.name = "season"
 shares = shares.div(shares.sum(axis=1), axis=0).reset_index().melt(
     id_vars="season", var_name="category", value_name="share")
 fig = px.area(shares, x="season", y="share", color="category", category_orders={"category": ui.CATEGORY_ORDER},

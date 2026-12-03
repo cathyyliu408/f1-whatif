@@ -35,6 +35,7 @@ route in the browser. Full reference with examples: [docs/api.md](docs/api.md).
 | `GET /schema` | every table and column with its type and meaning |
 | `GET /pipeline` | row counts per table + the cleaning log |
 | `GET /data/results` | cleaned results; filter by `season`, `driver`; paginated with `limit`, `offset` |
+| `GET /data/summary` | counts per season (races, drivers, results, how races ended) in one answer |
 | `GET /statuses` | each status text and its category |
 | `GET /rules` | the points-system presets |
 | `GET /validate` | our standings vs the official ones, 1991 onward |

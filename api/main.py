@@ -111,6 +111,24 @@ class ResultsPage(BaseModel):
     rows: list[dict[str, Any]]
 
 
+class SeasonSummary(BaseModel):
+    season: int
+    races: int
+    drivers: int
+    results: int
+    by_category: dict[str, int]
+
+
+class Summary(BaseModel):
+    seasons: int
+    first_season: int
+    last_season: int
+    races: int
+    results: int
+    drivers: int
+    per_season: list[SeasonSummary]
+
+
 class StatusRow(BaseModel):
     status: str
     category: str
@@ -219,6 +237,25 @@ def data_results(
     )
     next_offset = offset + limit if offset + limit < total else None
     return {"total": total, "limit": limit, "offset": offset, "next_offset": next_offset, "rows": records(rows)}
+
+
+@app.get("/data/summary", response_model=Summary, tags=["data"])
+def data_summary(conn=Depends(get_conn)):
+    """Counts for the whole dataset and for each season: races, drivers, results, and how results ended
+    (by status category). The database does the counting, so this is one small answer however many
+    rows there are: the dashboard's Overview uses it instead of downloading every result."""
+    totals = conn.execute("SELECT COUNT(DISTINCT season), MIN(season), MAX(season), "
+                          "COUNT(DISTINCT season || '-' || round), COUNT(*), COUNT(DISTINCT driver_id) "
+                          "FROM results").fetchone()
+    per_season = {season: {"season": season, "races": races, "drivers": drivers, "results": n, "by_category": {}}
+                  for season, races, drivers, n in conn.execute(
+                      "SELECT season, COUNT(DISTINCT round), COUNT(DISTINCT driver_id), COUNT(*) "
+                      "FROM results GROUP BY season ORDER BY season")}
+    for season, category, n in conn.execute(
+            "SELECT season, status_category, COUNT(*) FROM results GROUP BY season, status_category"):
+        per_season[season]["by_category"][category] = n
+    keys = ["seasons", "first_season", "last_season", "races", "results", "drivers"]
+    return dict(zip(keys, totals)) | {"per_season": list(per_season.values())}
 
 
 @app.get("/statuses", response_model=list[StatusRow], tags=["data"])
@@ -398,7 +435,7 @@ def robustness(
     season: int | None = Query(None, description="One season; omit for every season"),
     delta: float = Query(0.2, ge=0, le=0.5, description="Max relative change per position (0.2 = up to +/-20%)"),
     k: int = Query(1000, ge=1, le=10000, description="Number of random nearby points tables"),
-    seed: int = Query(42, description="Random seed (same seed = same result)"),
+    seed: int = Query(42, ge=0, description="Random seed, 0 or more (same seed = same result)"),
     curve: bool = Query(False, description="Also return robustness for delta = 0, 0.05, ..., 0.5 (needs season)"),
     rules_name: RulesName = Query("official", alias="rules", description="Points table to perturb"),
     quirks: bool = Query(True, description="Apply half/double-points races"),
@@ -506,7 +543,7 @@ def montecarlo(
     method: MethodName = Query("bootstrap", description="bootstrap = random draw from the driver's own finishes; "
                                                          "median = their middle finish"),
     n: int = Query(10000, ge=100, le=20000, description="Number of simulated seasons"),
-    seed: int = Query(42, description="Random seed (same seed = same result)"),
+    seed: int = Query(42, ge=0, description="Random seed, 0 or more (same seed = same result)"),
     conn=Depends(get_conn),
 ):
     """If cars had not broken down, who would have won? Each result lost to bad luck (not classified,
@@ -522,10 +559,15 @@ def montecarlo(
 @app.get("/analysis/montecarlo/convergence", response_model=ConvergenceResult, tags=["analysis"])
 def montecarlo_convergence(
     season: int = Query(..., description="Season, 1991 or later"),
-    seed: int = Query(42, description="Random seed"),
+    seed: int = Query(42, ge=0, description="Random seed, 0 or more"),
+    rules_name: RulesName = Query("official", alias="rules", description="Points system (as in /analysis/montecarlo)"),
+    luck: list[LuckName] = Query(["mechanical"], description="What counts as bad luck (as in /analysis/montecarlo)"),
+    method: MethodName = Query("bootstrap", description="Replacement finish (as in /analysis/montecarlo)"),
     conn=Depends(get_conn),
 ):
     """Do we run enough simulations? The title probability of the top 3 drivers after the first
-    100, 200, 500, ..., 10,000 simulations of one run (default settings). The lines should flatten out."""
+    100, 200, 500, ..., 10,000 simulations of one run with these settings (same settings and seed as
+    /analysis/montecarlo, so the last point equals its answer at n = 10,000). The lines should flatten out."""
     check_montecarlo_season(conn, season)
-    return montecarlo_analysis.convergence(conn, season, seed)
+    chosen = sorted(set(luck) - {"none"})
+    return montecarlo_analysis.convergence(conn, season, seed, rules_name, chosen, method)

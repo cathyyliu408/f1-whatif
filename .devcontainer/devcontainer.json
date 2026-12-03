@@ -18,16 +18,24 @@
     }
   },
   "updateContentCommand": "[ -f packages.txt ] && sudo apt update && sudo apt upgrade -y && sudo xargs apt install -y <packages.txt; [ -f requirements.txt ] && pip3 install --user -r requirements.txt; pip3 install --user streamlit; echo '✅ Packages installed and Requirements met'",
+  // Start BOTH halves: the dashboard gets all its data from the API at http://localhost:8000.
+  // (Before, only the dashboard started, so every page said "Can't reach the API".)
   "postAttachCommand": {
-    "server": "streamlit run dashboard/app.py --server.enableCORS false --server.enableXsrfProtection false"
+    "api": "PYTHONPATH=src:. python -m uvicorn api.main:app --port 8000",
+    "dashboard": "streamlit run dashboard/app.py --server.enableCORS false --server.enableXsrfProtection false"
   },
   "portsAttributes": {
+    "8000": {
+      "label": "API",
+      "onAutoForward": "silent"
+    },
     "8501": {
-      "label": "Application",
+      "label": "Dashboard",
       "onAutoForward": "openPreview"
     }
   },
   "forwardPorts": [
+    8000,
     8501
   ]
 }
