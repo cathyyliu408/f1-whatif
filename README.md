@@ -18,6 +18,24 @@ Data: [Jolpica-F1](https://github.com/jolpica/jolpica-f1) (CC BY-NC-SA 4.0).
     make dashboard   # start the dashboard (needs the API running)
     make test        # run all tests
 
+## Data
+Source: every Formula 1 race result 1950–2025 from the Jolpica-F1 API.
+`make data` downloads it (cached in `data/raw/`, not committed) and builds
+`data/f1.sqlite` (committed), with these tables:
+
+| Table | What it holds |
+|---|---|
+| results | one row per driver per race: position, points, status, status category |
+| races | season, round, name, date, circuit |
+| sprint_results | sprint races, 2021 onward |
+| official_standings | official final standings (used only for validation) |
+| statuses | every status text and its category (from `src/f1whatif/status_map.csv`) |
+| race_flags | races that paid half or double points |
+| seasons | each season; before 1991 marked approximate |
+| cleaning_log | row counts before and after every cleaning step |
+
+To browse it, open `data/f1.sqlite` with the VS Code "SQLite Viewer" extension.
+
 ## Layout
 - `src/f1whatif/` — data pipeline, scoring, and the three analyses
 - `api/` — FastAPI app
