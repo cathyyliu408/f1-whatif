@@ -1,0 +1,259 @@
+"""F1 What-If API (FastAPI).
+
+Start it with `make api`, then open http://localhost:8000/docs for interactive
+documentation generated from this file. docs/api.md has an example request and
+response for every route.
+
+The dashboard gets ALL its data from these routes; it never reads the
+database or runs the analyses itself.
+
+Error behaviour (same for every route):
+  422  a parameter has the wrong type or is out of range (FastAPI checks this
+       automatically from the type hints below, and names the bad field)
+  404  the season (or driver) does not exist in our data
+  400  the request is valid but outside the project's scope, with a
+       plain-English "detail" message (e.g. /validate for a season before 1991)
+  503  the database file has not been built yet (run `make data`)
+"""
+
+import math
+import sqlite3
+from typing import Any
+
+from fastapi import Depends, FastAPI, HTTPException, Query
+from pydantic import BaseModel
+
+from f1whatif import db, rules, validation
+
+app = FastAPI(
+    title="F1 What-If API",
+    description=(
+        "Every Formula 1 race result since 1950 (from Jolpica-F1), cleaned and stored in SQLite, "
+        "plus analyses that re-score championships under different points systems. "
+        "BIS 634 final project."
+    ),
+    version="1.0",
+)
+
+
+# ---------------------------------------------------------------------------
+# Database connection: one per request, closed afterwards
+# ---------------------------------------------------------------------------
+def get_conn():
+    path = db.db_path()
+    if not path.exists():
+        raise HTTPException(503, f"Database {path} not found. Run `make data` first.")
+    conn = sqlite3.connect(path)
+    try:
+        yield conn
+    finally:
+        conn.close()
+
+
+def all_seasons(conn):
+    return [s for (s,) in conn.execute("SELECT season FROM seasons ORDER BY season")]
+
+
+def check_season(conn, season):
+    """404 with a helpful message if the season is not in our data."""
+    seasons = all_seasons(conn)
+    if season not in seasons:
+        raise HTTPException(404, f"Season {season} not found. Available: {seasons[0]}-{seasons[-1]}.")
+
+
+def records(df):
+    """DataFrame -> list of dicts that JSON can encode (NaN / missing -> null)."""
+    rows = df.astype(object).to_dict("records")
+    return [{k: (None if isinstance(v, float) and math.isnan(v) else v) for k, v in row.items()}
+            for row in rows]
+
+
+# ---------------------------------------------------------------------------
+# Response shapes (shown in /docs)
+# ---------------------------------------------------------------------------
+class Health(BaseModel):
+    status: str
+
+
+class Column(BaseModel):
+    name: str
+    type: str
+    meaning: str
+
+
+class Table(BaseModel):
+    table: str
+    description: str
+    rows: int
+    columns: list[Column]
+
+
+class Pipeline(BaseModel):
+    stages: list[str]
+    data_version: str
+    built_at: str
+    seasons: str
+    row_counts: dict[str, int]
+    cleaning_log: list[dict[str, Any]]
+
+
+class ResultsPage(BaseModel):
+    total: int
+    limit: int
+    offset: int
+    next_offset: int | None
+    rows: list[dict[str, Any]]
+
+
+class StatusRow(BaseModel):
+    status: str
+    category: str
+    count: int
+
+
+class RulesOut(BaseModel):
+    name: str
+    points: list[float]
+    sprint_points: list[float]
+    fastest_lap_bonus: int
+    fastest_lap_top: int | None
+    best_n: int | None
+    description: str
+
+
+class Difference(BaseModel):
+    driver_id: str
+    problem: str
+    official: Any
+    ours: Any
+
+
+class SeasonValidation(BaseModel):
+    season: int
+    match: bool
+    champion_official: str | None
+    champion_ours: str
+    drivers_compared: int
+    differences: list[Difference]
+
+
+class ValidationReport(BaseModel):
+    seasons_checked: int
+    seasons_matching: int
+    all_match: bool
+    seasons: list[SeasonValidation]
+
+
+# ---------------------------------------------------------------------------
+# Routes
+# ---------------------------------------------------------------------------
+@app.get("/health", response_model=Health, tags=["meta"])
+def health():
+    """Is the API running? Returns {"status": "ok"}."""
+    return {"status": "ok"}
+
+
+@app.get("/schema", response_model=list[Table], tags=["data"])
+def schema(conn=Depends(get_conn)):
+    """Every table in the database: what it holds, how many rows, and each column's type and meaning."""
+    out = []
+    for table, (description, meanings) in db.SCHEMA_DOCS.items():
+        columns = [{"name": name, "type": ctype or "TEXT", "meaning": meanings.get(name, "")}
+                   for _, name, ctype, *_ in conn.execute(f"PRAGMA table_info({table})")]
+        rows = conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+        out.append({"table": table, "description": description, "rows": rows, "columns": columns})
+    return out
+
+
+@app.get("/pipeline", response_model=Pipeline, tags=["data"])
+def pipeline(conn=Depends(get_conn)):
+    """How the data got here: the pipeline stages, rows per table, and the cleaning log
+    (row counts before and after every cleaning step)."""
+    meta = dict(conn.execute("SELECT key, value FROM meta").fetchall())
+    counts = {t: conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in db.SCHEMA_DOCS}
+    log = db.read_table(conn, "SELECT step, table_name, rows_before, rows_after, note FROM cleaning_log")
+    return {
+        "stages": ["acquire (Jolpica-F1 API, cached)", "clean", "store (SQLite)", "analyze", "API", "dashboard"],
+        "data_version": meta.get("data_version", ""),
+        "built_at": meta.get("built_at", ""),
+        "seasons": meta.get("seasons", ""),
+        "row_counts": counts,
+        "cleaning_log": records(log),
+    }
+
+
+@app.get("/data/results", response_model=ResultsPage, tags=["data"])
+def data_results(
+    season: int | None = Query(None, description="Only this season, e.g. 2021", ge=1950),
+    driver: str | None = Query(None, description="Only this driver_id, e.g. 'hamilton'"),
+    limit: int = Query(100, description="Rows per page", ge=1, le=1000),
+    offset: int = Query(0, description="Rows to skip (for paging)", ge=0),
+    conn=Depends(get_conn),
+):
+    """Cleaned race results, one row per driver per race, ordered by season, round and finishing position.
+    Paginated: use `next_offset` to fetch the next page (null on the last page)."""
+    if season is not None:
+        check_season(conn, season)
+    where, params = [], []
+    if season is not None:
+        where.append("season = ?")
+        params.append(season)
+    if driver is not None:
+        if not conn.execute("SELECT 1 FROM results WHERE driver_id = ? LIMIT 1", (driver,)).fetchone():
+            raise HTTPException(404, f"Driver '{driver}' not found. Use a driver_id such as 'hamilton'.")
+        where.append("driver_id = ?")
+        params.append(driver)
+    clause = f"WHERE {' AND '.join(where)}" if where else ""
+
+    total = conn.execute(f"SELECT COUNT(*) FROM results {clause}", params).fetchone()[0]
+    rows = db.read_table(
+        conn,
+        f"SELECT * FROM results {clause} ORDER BY season, round, finish_pos IS NULL, finish_pos LIMIT ? OFFSET ?",
+        (*params, limit, offset),
+    )
+    next_offset = offset + limit if offset + limit < total else None
+    return {"total": total, "limit": limit, "offset": offset, "next_offset": next_offset, "rows": records(rows)}
+
+
+@app.get("/statuses", response_model=list[StatusRow], tags=["data"])
+def statuses(conn=Depends(get_conn)):
+    """Every status text (why a car finished or stopped) and the category we gave it.
+    Only 'mechanical' failures are re-rolled by the luck simulator."""
+    return records(db.read_table(conn, "SELECT status, category, count FROM statuses ORDER BY count DESC"))
+
+
+@app.get("/rules", response_model=list[RulesOut], tags=["data"])
+def list_rules(
+    season: int | None = Query(None, description="Also show the official rules of this season"),
+    conn=Depends(get_conn),
+):
+    """All points-system presets. With `season`, the list also includes that season's official rules."""
+    out = [r.to_dict() for r in rules.PRESETS.values()]
+    if season is not None:
+        check_season(conn, season)
+        out.append(rules.official_rules(season).to_dict())
+    return out
+
+
+@app.get("/validate", response_model=ValidationReport, tags=["validation"])
+def validate(
+    season: int | None = Query(None, description="One season (1991 or later); omit for all of 1991 onward"),
+    conn=Depends(get_conn),
+):
+    """Does our calculator, run with the real rules, reproduce the official final standings?
+    Checks every driver's points and the order of ranked drivers."""
+    first = validation.FIRST_EXACT_SEASON
+    if season is not None:
+        check_season(conn, season)
+        if season < first:
+            raise HTTPException(
+                400, f"Validation covers {first} onward. Before {first}, dropped scores and shared drives "
+                     f"are not modelled, so {season} is re-scored only approximately.")
+        seasons = [season]
+    else:
+        seasons = [s for s in all_seasons(conn) if s >= first]
+
+    reports = [validation.compare_season(conn, s) for s in seasons]
+    matching = sum(r["match"] for r in reports)
+    return {"seasons_checked": len(reports), "seasons_matching": matching,
+            "all_match": matching == len(reports), "seasons": reports}

@@ -106,6 +106,63 @@ CREATE INDEX idx_results_season ON results(season);
 CREATE INDEX idx_results_driver ON results(driver_id);
 """
 
+# Plain-English description of each table and column, served by the API's /schema route.
+SCHEMA_DOCS = {
+    "seasons": ("One row per season.", {
+        "season": "Year, e.g. 2021",
+        "approximate": "1 if before 1991 (re-scoring is approximate: dropped scores and shared drives not modelled)",
+    }),
+    "races": ("One row per Grand Prix.", {
+        "season": "Year", "round": "Race number within the season (1, 2, ...)",
+        "race_name": "e.g. 'Monaco Grand Prix'", "date": "Race date, YYYY-MM-DD",
+        "circuit_id": "Jolpica circuit id, e.g. 'monaco'",
+    }),
+    "results": ("One row per driver per race (Grand Prix only).", {
+        "season": "Year", "round": "Race number",
+        "driver_id": "Jolpica driver id, e.g. 'hamilton'", "driver_name": "Full name",
+        "constructor_id": "Team id, e.g. 'mercedes'",
+        "car_number": "Car number (empty for 6 early rows)",
+        "grid": "Starting position (0 = pit lane)",
+        "position_text": "Official result: a number if classified, else R (retired), W (withdrew) or D (disqualified)",
+        "finish_pos": "Finishing position as a number; empty if not classified",
+        "classified": "1 if classified (scores points by position), else 0",
+        "points_official": "Points actually awarded in this race",
+        "laps": "Laps completed", "status": "Jolpica status text, e.g. 'Engine', '+1 Lap'",
+        "status_category": "finished / mechanical / driver_error / collision / other (from status_map.csv)",
+        "fastest_lap_rank": "1 = fastest lap of the race; empty before 2004",
+    }),
+    "sprint_results": ("One row per driver per sprint race (2021 onward).", {
+        "season": "Year", "round": "Round of the race weekend", "driver_id": "Driver id",
+        "finish_pos": "Sprint finishing position; empty if not classified",
+        "classified": "1 if classified", "points_official": "Sprint points awarded",
+        "status": "Jolpica status text",
+    }),
+    "statuses": ("Every status text and the category we assigned it.", {
+        "status": "Status text", "category": "finished / mechanical / driver_error / collision / other",
+        "count": "Number of results with this status",
+    }),
+    "race_flags": ("Races that paid half or double points.", {
+        "season": "Year", "round": "Race number",
+        "multiplier": "0.5 = half points, 2.0 = double points", "note": "Short explanation",
+    }),
+    "official_standings": ("Official final driver standings (used only for validation).", {
+        "season": "Year", "driver_id": "Driver id",
+        "position": "Final championship position; empty if unranked (most 0-point drivers, Schumacher 1997)",
+        "points": "Official final points",
+    }),
+    "cleaning_log": ("Row counts before and after every cleaning step.", {
+        "step": "Cleaning step", "table_name": "Table affected", "rows_before": "Rows before the step",
+        "rows_after": "Rows after the step", "note": "What the step did", "run_at": "When the database was built (UTC)",
+    }),
+    "mc_cache": ("Saved Monte Carlo / robustness results (filled in Phase 5).", {
+        "key": "Cache key (analysis + parameters)", "data_version": "Data fingerprint the result was computed on",
+        "params_json": "Parameters", "result_json": "Result", "created_at": "When computed",
+    }),
+    "meta": ("Facts about this build of the database.", {
+        "key": "data_version / built_at / seasons", "value": "Its value",
+    }),
+}
+
 TABLES = [
     "seasons", "races", "results", "sprint_results", "statuses", "race_flags",
     "official_standings", "cleaning_log", "mc_cache", "meta",

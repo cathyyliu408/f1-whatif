@@ -18,6 +18,20 @@ Data: [Jolpica-F1](https://github.com/jolpica/jolpica-f1) (CC BY-NC-SA 4.0).
     make dashboard   # start the dashboard (needs the API running)
     make test        # run all tests
 
+## API
+`make api` starts it at http://localhost:8000. Open http://localhost:8000/docs to try every
+route in the browser. Full reference with examples: [docs/api.md](docs/api.md).
+
+| Route | Returns |
+|---|---|
+| `GET /health` | `{"status": "ok"}` |
+| `GET /schema` | every table and column with its type and meaning |
+| `GET /pipeline` | row counts per table + the cleaning log |
+| `GET /data/results` | cleaned results; filter by `season`, `driver`; paginated with `limit`, `offset` |
+| `GET /statuses` | each status text and its category |
+| `GET /rules` | the points-system presets |
+| `GET /validate` | our standings vs the official ones, 1991 onward |
+
 ## Data
 Source: every Formula 1 race result 1950–2025 from the Jolpica-F1 API.
 `make data` downloads it (cached in `data/raw/`, not committed) and builds
