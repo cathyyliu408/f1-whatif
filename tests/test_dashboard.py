@@ -127,3 +127,8 @@ def test_rescore_page_shows_error_for_bad_custom_points(api):
     at.radio(key="rescore_mode").set_value("Make your own").run()
     at.text_input(key="rescore_points").set_value("1, 5, 10").run()
     assert at.error and "422" in at.error[0].value                # increasing table: the API says no
+
+
+def test_gap_to_leader_labels():
+    import ui
+    assert ui.gap_to_leader([98, 97, 75, 74.5]) == ["Leader", "+1 pt", "+23 pts", "+23.5 pts"]
