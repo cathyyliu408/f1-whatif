@@ -25,6 +25,7 @@ from pydantic import BaseModel, Field
 
 from f1whatif import db, rules, validation
 from f1whatif.analyses import rescore as rescore_analysis
+from f1whatif.analyses import robustness as robustness_analysis
 
 # The names a user may pass as ?rules=... ; anything else is rejected with 422.
 RulesName = Literal["official", "p1950s", "p1961_1990", "p1991_2002", "p2003_2009", "p2010"]
@@ -373,3 +374,63 @@ def flips(
             "flips_count": len(changed),
             "flips_count_exact": sum(not r["approximate"] for r in changed),
             "seasons": rows}
+
+
+# ---------------------------------------------------------------------------
+# Analysis 2: title robustness (sensitivity analysis)
+# ---------------------------------------------------------------------------
+class SeasonRobustness(BaseModel):
+    season: int
+    approximate: bool
+    champion_reference: str
+    champion_name: str
+    robustness: float
+    title_share: dict[str, float]
+
+
+class CurvePoint(BaseModel):
+    delta: float
+    robustness: float
+
+
+class RobustnessResult(BaseModel):
+    rules: str
+    quirks: bool
+    delta: float
+    k: int
+    seed: int
+    seasons: list[SeasonRobustness]
+    curve: list[CurvePoint] | None
+
+
+@app.get("/analysis/robustness", response_model=RobustnessResult, tags=["analysis"])
+def robustness(
+    season: int | None = Query(None, description="One season; omit for every season"),
+    delta: float = Query(0.2, ge=0, le=0.5, description="Max relative change per position (0.2 = up to +/-20%)"),
+    k: int = Query(1000, ge=1, le=10000, description="Number of random nearby points tables"),
+    seed: int = Query(42, description="Random seed (same seed = same result)"),
+    curve: bool = Query(False, description="Also return robustness for delta = 0, 0.05, ..., 0.5 (needs season)"),
+    rules_name: RulesName = Query("official", alias="rules", description="Points table to perturb"),
+    quirks: bool = Query(True, description="Apply half/double-points races"),
+    conn=Depends(get_conn),
+):
+    """How safe was each title? Makes K random points tables near the chosen one (each position's
+    points times 1 + e, e ~ Uniform(-delta, delta), then re-sorted so a higher place is never worth
+    less) and reports the share of tables in which the champion under the unchanged table still wins.
+    delta = 0 always gives 1.0."""
+    if curve and season is None:
+        raise HTTPException(400, "curve=true needs a season, e.g. /analysis/robustness?season=2008&curve=true")
+    if season is not None:
+        check_season(conn, season)
+        seasons = [season]
+    else:
+        seasons = all_seasons(conn)
+
+    rows = [robustness_analysis.season_robustness(conn, s, rules.get_rules(rules_name, s), delta, k, seed, quirks)
+            for s in seasons]
+    curve_points = None
+    if curve:
+        curve_points = robustness_analysis.robustness_curve(conn, season, rules.get_rules(rules_name, season),
+                                                            k, seed, quirks)
+    return {"rules": rules_name, "quirks": quirks, "delta": delta, "k": k, "seed": seed,
+            "seasons": rows, "curve": curve_points}

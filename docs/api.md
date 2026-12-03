@@ -381,10 +381,90 @@ GET /analysis/flips?rules=p2010
 
 ---
 
+## GET /analysis/robustness
+
+**Analysis 2.** How safe was each title? Makes K random points tables near the chosen one and reports
+the share of tables in which the champion still wins.
+
+Each random table: every position's points are multiplied by (1 + e), with e drawn from
+Uniform(−delta, +delta); the table is then sorted high to low so a higher place is never worth less.
+The reference champion is the champion under the unchanged table (with `rules=official`, the real champion).
+
+| Parameter | Type | Default | Meaning |
+|---|---|---|---|
+| `season` | int | all seasons | One season |
+| `delta` | float 0–0.5 | 0.2 | Maximum relative change per position (0.2 = up to ±20%) |
+| `k` | int 1–10000 | 1000 | Number of random tables |
+| `seed` | int | 42 | Random seed: the same seed always gives the same answer |
+| `curve` | bool | false | Also return robustness for delta = 0, 0.05, …, 0.5 (needs `season`) |
+| `rules` | preset name | `official` | Points table to perturb |
+| `quirks` | bool | true | Apply half/double-points races |
+
+Response: `rules`, `quirks`, `delta`, `k`, `seed`, `seasons` (list of `season` int, `approximate` bool,
+`champion_reference` string, `champion_name` string, `robustness` float 0–1, `title_share` object:
+driver_id → share of tables that driver won), `curve` (list of `delta`, `robustness`; null unless `curve=true`).
+
+Built-in check: `delta=0` gives robustness 1.0 for every season.
+
+Errors: 400 `curve=true` without a season; 404 unknown season; 422 `delta` outside 0–0.5, `k` outside
+1–10000, or unknown `rules`. All 76 seasons at k=1000 take under 1 second.
+
+```
+GET /analysis/robustness?season=2008&curve=true
+```
+```json
+{
+  "rules": "official", "quirks": true, "delta": 0.2, "k": 1000, "seed": 42,
+  "seasons": [
+    {"season": 2008, "approximate": false, "champion_reference": "hamilton",
+     "champion_name": "Lewis Hamilton", "robustness": 0.723,
+     "title_share": {"hamilton": 0.723, "massa": 0.277}}
+  ],
+  "curve": [
+    {"delta": 0.0, "robustness": 1.0}, {"delta": 0.05, "robustness": 0.992},
+    {"delta": 0.1, "robustness": 0.874}, {"delta": 0.15, "robustness": 0.792},
+    {"delta": 0.2, "robustness": 0.723}, {"delta": 0.25, "robustness": 0.687},
+    {"delta": 0.3, "robustness": 0.644}, {"delta": 0.35, "robustness": 0.619},
+    {"delta": 0.4, "robustness": 0.583}, {"delta": 0.45, "robustness": 0.559},
+    {"delta": 0.5, "robustness": 0.538}
+  ]
+}
+```
+
+```
+GET /analysis/robustness
+```
+Every season (abridged):
+```json
+{
+  "rules": "official", "quirks": true, "delta": 0.2, "k": 1000, "seed": 42,
+  "seasons": [
+    ...
+    {"season": 2007, "approximate": false, "champion_reference": "raikkonen",
+     "champion_name": "Kimi Räikkönen", "robustness": 0.564,
+     "title_share": {"raikkonen": 0.564, "hamilton": 0.296, "alonso": 0.14}},
+    ...
+    {"season": 2023, "approximate": false, "champion_reference": "max_verstappen",
+     "champion_name": "Max Verstappen", "robustness": 1.0, "title_share": {"max_verstappen": 1.0}},
+    ...
+  ],
+  "curve": null
+}
+```
+
+```
+GET /analysis/robustness?curve=true
+```
+```json
+{"detail": "curve=true needs a season, e.g. /analysis/robustness?season=2008&curve=true"}
+```
+(status 400)
+
+---
+
 ## Analysis routes still to come
 
 | Method | Route | Phase |
 |---|---|---|
-| GET | `/analysis/robustness` | 5b |
 | GET | `/analysis/montecarlo` | 5c |
 | GET | `/analysis/montecarlo/convergence` | 5c |

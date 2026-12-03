@@ -133,3 +133,25 @@ Template:
 ### 2026-12-04 — Analysis 1: cumulative-points chart ignores dropped scores
 - What we did: the race-by-race chart adds up points as they were won; a custom best_n rule only affects final totals.
 - Why it is acceptable: no preset uses best_n; for a custom best_n the final standings are still correct, and the chart shows the season as it unfolded.
+
+### 2026-12-04 — Analysis 2: how we make "nearby" points tables
+- What we did: each position's points are multiplied by (1 + e), e ~ Uniform(−delta, +delta), independently per position; then the table is sorted high to low. K = 1000 tables, seed 42, delta 0.2 by default (slider 0–0.5).
+- Alternative considered: adding the same amount to every position; changing only the winner's points; not re-sorting.
+- What it costs: Uniform noise is a modelling choice (every change up to ±delta equally likely); only the race table is changed, while sprint points and the fastest-lap bonus stay fixed.
+- Why it is acceptable: relative (percentage) changes keep the table's shape for any era (8 points or 25 for a win); re-sorting keeps every table a sensible points system (a win is never worth less than 2nd). Changing only the race table isolates the question "does the race points table decide the title?"
+
+### 2026-12-04 — Analysis 2: the reference champion
+- What we did: robustness = share of tables in which the champion under the UNCHANGED table still wins. With the default rules=official, that is the real champion.
+- Why: it makes delta = 0 give exactly 100% for any starting table (our built-in check), and lets a user ask "how robust would this title have been under the 2010 table?" too.
+
+### 2026-12-04 — Analysis 2: fast scoring with one matrix multiplication
+- What we did: for each season we count how many times each driver finished in each position (weighted by the half/double-points multiplier). Points for all K tables = finishes matrix × tables matrix (NumPy). Exact ties are broken by countback order.
+- Alternative considered: calling score_season() K times per season.
+- What it costs: a second scoring path that could disagree with score_season().
+- Why it is acceptable: a test checks that both give the same champion for every season, and it is about 300 times faster (measured for 2008: 3.8 s with score_season, 13 ms with the matrix): all 76 seasons with 1000 tables each take under 1 second, so the dashboard slider responds instantly. This is one of our concrete scalability fixes (vectorize with NumPy).
+
+### 2026-12-04 — Analysis 2: results found (delta = 0.2, K = 1000, seed 42)
+- 25 of the 35 titles from 1991 on are fully robust (100%).
+- Most fragile: 2007 Räikkönen 56% (Hamilton 30%, Alonso 14%), 2003 Schumacher 57%, 2012 Vettel 59%, 2025 Norris 62%, 1994 Schumacher 65%, 2008 Hamilton 72%.
+- 2008 curve: 99% at ±5%, 87% at ±10%, 72% at ±20%, 54% at ±50%: even small changes to the table put Hamilton's title at risk.
+- TODO(us): what this says about which titles were "deserved", and anything that surprised us.
