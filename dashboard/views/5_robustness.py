@@ -50,7 +50,7 @@ season = ui.season_select(df["season"].tolist(), 2008, key="rob_season")
 one = calls(api_client.robustness, season, delta, k, seed, True)
 curve = pd.DataFrame(one["curve"])
 row = one["seasons"][0]
-left, right = st.columns([2, 1])
+left, right = st.columns([3, 2])
 with left:
     fig = px.line(curve, x="delta", y="robustness", markers=True,
                   labels={"delta": "Maximum change per place (±, share of its points)",
@@ -63,10 +63,10 @@ with left:
                "The faster it drops, the more the title depended on the exact points table.")
 with right:
     share = pd.DataFrame({"driver": list(row["title_share"]), "share of tables won": list(row["title_share"].values())})
-    share["driver"] = [ui.name_with_mark(d, d == row["champion_reference"]) for d in share["driver"]]
+    share["driver"] = [ui.name_with_mark(row["driver_names"].get(d, d), d == row["champion_reference"])
+                       for d in share["driver"]]
     st.markdown(f"**Who wins the {k:,} tables at ±{delta:.0%}**")
-    st.dataframe(share, hide_index=True,
-                 column_config={"share of tables won": st.column_config.ProgressColumn(format="percent",
-                                                                                      min_value=0, max_value=1)})
+    st.dataframe(share, hide_index=True, width="stretch",
+                 column_config={"share of tables won": st.column_config.NumberColumn(format="percent")})
 
 calls.show()

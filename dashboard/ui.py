@@ -161,6 +161,12 @@ def gap_to_leader(points):
     return ["Leader" if i == 0 else f"+{g:g} pt" + ("" if g == 1 else "s") for i, g in enumerate(gaps)]
 
 
+def with_alpha(hex_color, alpha):
+    """'#0072B2', 0.15 -> 'rgba(0, 114, 178, 0.15)' (a see-through version of a palette colour)."""
+    r, g, b = (int(hex_color[i:i + 2], 16) for i in (1, 3, 5))
+    return f"rgba({r}, {g}, {b}, {alpha})"
+
+
 def percent_axis(fig, axis="y", title=None):
     update = dict(tickformat=".0%", range=[0, 1.05])
     if title:

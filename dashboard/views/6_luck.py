@@ -74,7 +74,7 @@ fig.update_yaxes(autorange="reversed", title="")
 ui.percent_axis(fig, "x", "Share of simulated seasons won (%), with 95% interval")
 ui.chart(fig, 120 + 45 * len(top))
 ui.caption("the real champion (★, orange) against everyone who won at least one simulation. "
-           "The black whiskers are 95% intervals; at 10,000 simulations they are at most ±1 percentage point.")
+           "The whiskers are 95% intervals; at 10,000 simulations they are at most ±1 percentage point.")
 
 # Histogram of final points, top 2
 left, right = st.columns(2)
@@ -84,15 +84,19 @@ with left:
     edges = hist["bin_edges"]
     fig = go.Figure()
     others = iter([ui.BLUE, ui.GREEN])           # the real champion is always orange
+    # Each driver is a step outline with a light fill (not solid overlapping bars, whose colours mixed into
+    # an unreadable brown where they overlapped). The step line follows the histogram's bins exactly.
     for d, counts in hist["counts"].items():
         color = ui.ORANGE if d == champ else next(others)
-        fig.add_bar(x=[(a + b) / 2 for a, b in zip(edges[:-1], edges[1:])], y=counts,
-                    name=drivers.set_index("driver_id").loc[d, "driver"], marker_color=color, opacity=0.65,
-                    width=[b - a for a, b in zip(edges[:-1], edges[1:])])
+        steps_x = [x for a, b in zip(edges[:-1], edges[1:]) for x in (a, b)]
+        steps_y = [c for c in counts for _ in (0, 1)]
+        fig.add_scatter(x=steps_x, y=steps_y, mode="lines", line=dict(color=color, width=2.5),
+                        fill="tozeroy", fillcolor=ui.with_alpha(color, 0.15),
+                        name=drivers.set_index("driver_id").loc[d, "driver"],
+                        hovertemplate="%{x:g} points: %{y} simulations<extra></extra>")
         fig.add_vline(x=hist["actual_points"][d], line_dash="dash", line_color=color,
                       annotation_text=f"no re-rolls: {hist['actual_points'][d]:g}",
                       annotation_position="top right" if d == champ else "top left")
-    fig.update_layout(barmode="overlay")
     fig.update_xaxes(title="Final championship points")
     fig.update_yaxes(title="Simulated seasons (count)")
     ui.chart(fig, 400)

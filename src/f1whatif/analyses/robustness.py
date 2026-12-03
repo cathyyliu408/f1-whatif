@@ -101,6 +101,7 @@ def season_robustness(conn, season, rules, delta=DEFAULT_DELTA, k=DEFAULT_K, see
         "champion_name": sm.names.get(reference, reference),
         "robustness": share.get(reference, 0.0),
         "title_share": dict(sorted(share.items(), key=lambda kv: -kv[1])),
+        "driver_names": {d: sm.names.get(d, d) for d in share},     # so the dashboard can show names
     }
 
 

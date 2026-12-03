@@ -132,3 +132,8 @@ def test_rescore_page_shows_error_for_bad_custom_points(api):
 def test_gap_to_leader_labels():
     import ui
     assert ui.gap_to_leader([98, 97, 75, 74.5]) == ["Leader", "+1 pt", "+23 pts", "+23.5 pts"]
+
+
+def test_with_alpha():
+    import ui
+    assert ui.with_alpha("#0072B2", 0.15) == "rgba(0, 114, 178, 0.15)"

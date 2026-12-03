@@ -293,3 +293,10 @@ We asked the same reviewer (Codex) to check the fixes above. It confirmed them (
 ### 2026-12-03 — Dashboard: race-car cursor removed
 - What we did: removed the race-car mouse cursor added earlier today (`car-cursor.svg` and its CSS). The tab icon, starting lights and timing-tower standings stay.
 - Why: after trying it on the live site we preferred the normal pointer. A custom cursor adds little information, and the familiar pointer is clearer for every visitor.
+
+### 2026-12-03 — Dashboard: three readability fixes
+These were known issues we had written down in our reflection on the dashboard.
+- **Luck simulator histogram.** The two drivers were drawn as solid, see-through bars, and where they overlapped the colours mixed into an unreadable brown. Now each driver is a step outline (thick line along the top of its bars) with a light fill, so both shapes stay visible; e.g. Massa's two-humped 2008 distribution is now clear behind Hamilton's.
+- **Driver names instead of IDs.** The flip-grid hover and the robustness "who wins" table showed IDs such as `hamilton → massa`. The API now returns names too (`champion_official_name` and `champion_new_name` in `/analysis/flips`, `driver_names` in `/analysis/robustness`), so the dashboard shows "Lewis Hamilton → Felipe Massa". The saved answers were re-saved: all 59 have identical numbers, only the names were added.
+- **Robustness "who wins" table.** Its percentage bars were cut off in the narrow column, so it now shows plain percentages (72.3%, 27.7%) in a wider column.
+- Also corrected a caption that still said "black whiskers" (they have been light grey since the dark theme).
