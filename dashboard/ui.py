@@ -1,9 +1,6 @@
 """Shared pieces for every dashboard page: API calls with error handling,
 the "API calls used" expander, chart captions and colours."""
 
-from pathlib import Path
-from urllib.parse import quote
-
 import plotly.graph_objects as go
 import streamlit as st
 
@@ -50,15 +47,8 @@ class Calls:
 # Racing-inspired page decoration (our own design). Colours match .streamlit/config.toml.
 RACE_RED, ASPHALT, CARBON_LINE, LIGHT = "#E8112D", "#0E0E11", "#2C2C35", "#F1F1F3"
 
-# Our own race-car cursor (assets/car-cursor.svg), embedded in the CSS as a data URL. The numbers after
-# it are the click point (the car's nose). Links, buttons, text boxes and the Plotly charts set their own
-# cursors, so they keep the normal pointer, I-beam or crosshair: the car never makes it unclear where
-# you are pointing on a chart. Browsers that can't show it fall back to the normal arrow ("auto").
-CAR_CURSOR = "data:image/svg+xml," + quote((Path(__file__).parent / "assets" / "car-cursor.svg").read_text())
-
 STYLE = f"""
 <style>
-.stApp, [data-testid="stSidebar"] {{ cursor: url("{CAR_CURSOR}") 5 5, auto; }}
 .chequer {{ height: 10px; border-radius: 2px; margin: 0 0 0.9rem 0;
   background: repeating-conic-gradient({LIGHT} 0 25%, {ASPHALT} 0 50%) 0 0 / 10px 10px; }}
 .kicker {{ color: {RACE_RED}; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase;
