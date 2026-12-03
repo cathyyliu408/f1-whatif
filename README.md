@@ -31,6 +31,31 @@ route in the browser. Full reference with examples: [docs/api.md](docs/api.md).
 | `GET /statuses` | each status text and its category |
 | `GET /rules` | the points-system presets |
 | `GET /validate` | our standings vs the official ones, 1991 onward |
+| `GET /analysis/rescore` (+ `POST`) | one season re-scored under a preset (or your own table) |
+| `GET /analysis/flips` | every season under one points system: where the title changes |
+| `GET /analysis/robustness` | share of nearby points tables in which the champion still wins |
+| `GET /analysis/montecarlo` | title chances if bad luck is re-rolled (1991 on) |
+| `GET /analysis/montecarlo/convergence` | the estimate after 100 … 10,000 simulations |
+
+## Dashboard
+Start the API first (`make api`), then in a second terminal `make dashboard`; it opens at
+http://localhost:8501. Every number on it comes from the API through `dashboard/api_client.py`:
+the dashboard never reads the database or runs the analyses itself, and each page lists the exact
+API URLs it used in an expander at the bottom.
+
+| Page | What you can do |
+|---|---|
+| Overview | races, drivers and how races ended, 1950–2025 |
+| Pipeline | the six stages, live row counts, the cleaning log, every table and column |
+| Data explorer | filter results by season and driver, download as CSV |
+| What-if re-scoring | re-score a season under a preset or your own points table; title-race chart; flip grid |
+| Title robustness | ±delta slider; robustness of every season; robustness curve for one season |
+| Luck simulator | choose what counts as bad luck, method, N, seed; title chances with 95% intervals, histogram, convergence |
+| Validation | our standings vs the official ones, 1991–2025 |
+| API docs | copyable example requests, and a "try it" button |
+| About and limitations | assumptions, data limits, credits |
+
+To point the dashboard at an API running somewhere else: `API_URL=https://... make dashboard`.
 
 ## Data
 Source: every Formula 1 race result 1950–2025 from the Jolpica-F1 API.
@@ -47,13 +72,14 @@ Source: every Formula 1 race result 1950–2025 from the Jolpica-F1 API.
 | race_flags | races that paid half or double points |
 | seasons | each season; before 1991 marked approximate |
 | cleaning_log | row counts before and after every cleaning step |
+| mc_cache | saved Monte Carlo results for the default settings (`make precompute`) |
 
 To browse it, open `data/f1.sqlite` with the VS Code "SQLite Viewer" extension.
 
 ## Layout
 - `src/f1whatif/` — data pipeline, scoring, and the three analyses
 - `api/` — FastAPI app
-- `dashboard/` — Streamlit pages (they only call the API)
+- `dashboard/` — Streamlit app: `app.py` (menu), `views/` (one file per page), `api_client.py` (the only way it gets data)
 - `tests/` — pytest tests
 - `docs/` — design document, API docs, decision log
 

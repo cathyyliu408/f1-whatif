@@ -191,3 +191,25 @@ Template:
 - 23 of the 35 titles stay at 99% or more (17 at exactly 100%, including 2023–2025, see the data limit above).
 - 2008 is fragile in both analyses: 72% robust to the points table, 18% luck index.
 - TODO(us): which results we believe and which we don't (e.g. does 2003 really say Schumacher was lucky?), and what surprised us.
+
+### 2026-12-04 — Dashboard: FastAPI + Streamlit instead of Flask
+- What we did: kept FastAPI for the API and built the dashboard in Streamlit (Plotly charts). The instructor said Flask is optional.
+- Alternative considered: one Flask app serving HTML pages and JSON (as shown in class).
+- What it costs: two processes to start (`make api`, `make dashboard`) and two things to host; less control over page layout than hand-written HTML.
+- Why it is acceptable: FastAPI checks every parameter from type hints (422 with the field name) and writes interactive docs at /docs for free; Streamlit gives sliders, forms and interactive charts in a few lines of Python, so our time went into the analyses. Keeping them separate also proves the dashboard only uses the API.
+
+### 2026-12-04 — Dashboard: every number comes through the API
+- What we did: the dashboard gets data only from `dashboard/api_client.py` (HTTP requests to API_URL, default http://localhost:8000). Each page lists the exact URLs it called in an expander. A test fails if any dashboard file imports our analysis code, the API code or sqlite3.
+- Alternative considered: importing the analysis functions directly (faster, no server needed).
+- What it costs: the API must be running; each page makes 1–27 requests.
+- Why it is acceptable: it is the project requirement, it means anyone can check our numbers with the same URLs, and a hosted dashboard can point at a hosted API by changing API_URL. Answers are cached for an hour (st.cache_data), so moving between pages doesn't repeat requests; the Overview's 26 pages of results load in under a second locally.
+
+### 2026-12-04 — Dashboard: page files live in dashboard/views/, not dashboard/pages/
+- What we did: the menu (with sections) is built with st.navigation in app.py; the page files are in views/.
+- Why: Streamlit treats a folder named pages/ as an automatic page list. With both, opening a page's link directly skipped app.py (no sidebar sections, no API status). We found this while clicking through the pages.
+
+### 2026-12-04 — Dashboard: charts and accessibility
+- What we did: Okabe-Ito colour-blind-safe palette; the real champion is always orange AND marked "★ real champion" in the legend or label; every axis has a title with units; every chart has a one-line "What to look for" caption; chart titles are written above the charts.
+- Choices of chart: line chart of cumulative points (shows when a title was decided, which a final-standings bar hides); heatmap for the flip grid (season × points system at a glance); bars with 95% error bars for title chances; overlaid histograms for the top two's final points; convergence line on a log scale.
+- Testing: tests/test_dashboard.py runs every page with Streamlit's AppTest against our real API in-process (FastAPI's TestClient instead of HTTP), and checks the API-down message, the 422 message for a bad custom table, and that each page lists its API calls.
+- TODO(us): which chart we would change after seeing it with real users, and why.

@@ -1,0 +1,64 @@
+"""Page 1: what the data is (descriptive only, no analysis)."""
+
+import pandas as pd
+import plotly.express as px
+import streamlit as st
+
+import api_client
+import ui
+
+calls = ui.Calls()
+ui.header("F1 What-If Simulator", """
+In Formula 1, drivers score points for where they finish in each race, and the driver with the most points
+at the end of the season is champion. **How many points each place is worth has changed many times**
+(8 for a win in 1950, 10 in 1991, 25 since 2010), and cars break down.
+This site asks how much those two things decided the titles: **would the champion change under another
+points system, under a slightly different one, or if cars had not broken down?**
+""")
+
+rows = calls(api_client.all_results)
+results = pd.DataFrame(rows)
+status_table = calls(api_client.statuses)
+
+per_season = results.groupby("season").agg(races=("round", "nunique"), drivers=("driver_id", "nunique"),
+                                            results=("driver_id", "size")).reset_index()
+
+c1, c2, c3, c4 = st.columns(4)
+c1.metric(f"Seasons ({results['season'].min()}–{results['season'].max()})", results["season"].nunique())
+c2.metric("Races", f"{per_season['races'].sum():,}")
+c3.metric("Race results", f"{len(results):,}")
+c4.metric("Drivers", f"{results['driver_id'].nunique():,}")
+
+st.subheader("How big was each season?")
+left, right = st.columns(2)
+with left:
+    fig = px.bar(per_season, x="season", y="races", labels={"season": "Season", "races": "Races (count)"},
+                 color_discrete_sequence=[ui.BLUE])
+    ui.chart(fig, 340, "Races per season")
+    ui.caption("the calendar grew from 7 races in 1950 to 24 today, so a single race matters less now.")
+with right:
+    fig = px.line(per_season, x="season", y="drivers", markers=True,
+                  labels={"season": "Season", "drivers": "Drivers who started a race (count)"},
+                  color_discrete_sequence=[ui.ORANGE])
+    ui.chart(fig, 340, "Drivers per season")
+    ui.caption("the 1950s had many one-off entries (including the Indianapolis 500); since the 1990s about 20–35.")
+
+st.subheader("How did races end?")
+shares = (results.groupby(["season", "status_category"]).size().unstack(fill_value=0)
+          .reindex(columns=ui.CATEGORY_ORDER, fill_value=0))
+shares = shares.div(shares.sum(axis=1), axis=0).reset_index().melt(
+    id_vars="season", var_name="category", value_name="share")
+fig = px.area(shares, x="season", y="share", color="category", category_orders={"category": ui.CATEGORY_ORDER},
+              color_discrete_map=ui.CATEGORY_COLORS,
+              labels={"season": "Season", "share": "Share of all race results", "category": "How the race ended"})
+ui.percent_axis(fig)
+ui.chart(fig, 420, "How each race result ended, by season (share of results)")
+ui.caption("mechanical failures (red) were about a third of all results until the 1990s and about 3% in the 2020s. "
+           "The wider grey 'other' band from 2023 is a data limit: recent results often say only 'Retired'.")
+
+with st.expander("Every status and the category we gave it"):
+    st.dataframe(pd.DataFrame(status_table), hide_index=True, height=300)
+    st.caption("Categories come from our hand-reviewed status_map.csv. Only 'mechanical' failures are re-rolled "
+               "by the luck simulator by default.")
+
+calls.show()
