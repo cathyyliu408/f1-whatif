@@ -289,3 +289,7 @@ We asked the same reviewer (Codex) to check the fixes above. It confirmed them (
 - What we did: our own race-car cursor (`dashboard/assets/car-cursor.svg`); a race-car tab icon; the Overview's five starting lights now come on one by one and go out ("LIGHTS OUT"); and the re-scoring standings read like a TV timing tower (P1, P2, …, and a "gap to leader" column such as "+3 pts").
 - How it stays readable: the car shows only on plain page areas. Buttons and links keep the hand pointer, text boxes the I-beam, and the Plotly charts their crosshair, so the cursor never makes it unclear where you are pointing on a chart. The car's nose is the click point. The animation is decoration only and stays still for anyone who turned on "reduce motion" in their system settings. The timing tower is still a sortable table (positions are numbers shown as "P1"), and the gap column adds information: how close each title was.
 - Alternatives we rejected: team colours (they would clash with the colour-blind-safe palette), real circuit maps, logos or the official F1 font (trademarks; the site says it is not affiliated), and restyling the charts themselves.
+
+### 2026-12-03 — Dashboard: race-car cursor removed
+- What we did: removed the race-car mouse cursor added earlier today (`car-cursor.svg` and its CSS). The tab icon, starting lights and timing-tower standings stay.
+- Why: after trying it on the live site we preferred the normal pointer. A custom cursor adds little information, and the familiar pointer is clearer for every visitor.
