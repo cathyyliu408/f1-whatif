@@ -167,3 +167,11 @@ def test_flips_and_robustness_include_driver_names():
     rob = client.get("/analysis/robustness", params={"season": 2007}).json()["seasons"][0]
     assert set(rob["driver_names"]) == set(rob["title_share"])
     assert rob["driver_names"]["raikkonen"] == "Kimi Räikkönen"
+
+
+def test_summary_lists_every_official_champion():
+    seasons = {r["season"]: r for r in client.get("/data/summary").json()["per_season"]}
+    assert all(r["champion_name"] for r in seasons.values())
+    assert (seasons[2008]["champion_name"], seasons[2008]["champion_points"], seasons[2008]["champion_wins"]) \
+        == ("Lewis Hamilton", 98.0, 5)
+    assert (seasons[1988]["champion_name"], seasons[1988]["champion_points"]) == ("Ayrton Senna", 90.0)   # after dropped scores

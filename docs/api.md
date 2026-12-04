@@ -167,8 +167,9 @@ many rows there are. The dashboard's Overview page uses this instead of download
 
 - Parameters: none
 - Response: `seasons`, `first_season`, `last_season`, `races`, `results`, `drivers` (ints), and
-  `per_season` (list of `season`, `races`, `drivers`, `results` (ints) and `by_category`
-  (object: status category → number of results)).
+  `per_season` (list of `season`, `races`, `drivers`, `results` (ints), `by_category`
+  (object: status category → number of results), and the official champion: `champion_id`,
+  `champion_name` (strings), `champion_points` (float, official total) and `champion_wins` (int)).
 - Errors: 503 if the database is missing.
 
 ```
@@ -181,7 +182,8 @@ GET /data/summary
   "per_season": [
     ...
     {"season": 2025, "races": 24, "drivers": 21, "results": 479,
-     "by_category": {"finished": 419, "other": 60}}
+     "by_category": {"finished": 419, "other": 60},
+     "champion_id": "norris", "champion_name": "Lando Norris", "champion_points": 423.0, "champion_wins": 7}
   ]
 }
 ```

@@ -1,6 +1,8 @@
 """Shared pieces for every dashboard page: API calls with error handling,
 the "API calls used" expander, chart captions and colours."""
 
+import html
+
 import plotly.graph_objects as go
 import streamlit as st
 
@@ -30,7 +32,7 @@ class Calls:
             data, url = fn(*args, **kwargs)
         except api_client.APIError as error:
             self.urls.append(error.url)
-            st.error(error.message)
+            st.error(f"**Red flag:** {error.message}", icon="🚩")          # race-control style message
             self.show()
             st.stop()
         self.urls += url if isinstance(url, list) else [url]
@@ -53,6 +55,23 @@ STYLE = f"""
   background: repeating-conic-gradient({LIGHT} 0 25%, {ASPHALT} 0 50%) 0 0 / 10px 10px; }}
 .kicker {{ color: {RACE_RED}; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase;
   font-size: 0.8rem; border-left: 4px solid {RACE_RED}; padding-left: 0.6rem; margin-bottom: -0.4rem; }}
+/* Champions wall: one small timing-board card per season. */
+.wall {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin: 0.4rem 0 0.6rem 0; }}
+.wall .card {{ background: #1A1A20; border: 1px solid {CARBON_LINE}; border-left: 3px solid {RACE_RED};
+  border-radius: 3px; padding: 6px 9px; line-height: 1.25; }}
+.wall .year {{ color: {RACE_RED}; font-weight: 900; font-size: 0.85rem; letter-spacing: 0.05em; }}
+.wall .name {{ color: {LIGHT}; font-weight: 700; font-size: 0.92rem; white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; }}
+.wall .stats {{ color: #A9A9B3; font-size: 0.78rem; }}
+/* Podium: the three most likely champions, P2 - P1 - P3 like a real podium. */
+.podium {{ display: flex; align-items: flex-end; justify-content: center; gap: 10px; margin: 0.6rem 0 1rem 0; }}
+.podium .step {{ width: 190px; text-align: center; }}
+.podium .who {{ color: {LIGHT}; font-weight: 700; font-size: 0.95rem; margin-bottom: 4px; }}
+.podium .pct {{ color: {LIGHT}; font-weight: 900; font-size: 1.4rem; }}
+.podium .block {{ background: #1A1A20; border: 1px solid {CARBON_LINE}; border-top: 4px solid {RACE_RED};
+  border-radius: 3px 3px 0 0; display: flex; align-items: flex-start; justify-content: center;
+  padding-top: 6px; color: {RACE_RED}; font-weight: 900; font-size: 1.3rem; }}
+.podium .p1 .block {{ height: 96px; }} .podium .p2 .block {{ height: 70px; }} .podium .p3 .block {{ height: 52px; }}
 /* Starting lights: they come on one by one, then all go out together (decoration only). */
 .lights {{ display: flex; align-items: center; gap: 0.7rem; margin: 0.2rem 0 1rem 0; }}
 .lights .light {{ width: 26px; height: 26px; border-radius: 50%; border: 3px solid #26262E;
@@ -87,6 +106,38 @@ def header(title, intro, kicker=None):
     st.html('<div class="chequer"></div>' + (f'<div class="kicker">{kicker}</div>' if kicker else ""))
     st.title(title)
     st.markdown(intro)
+
+
+def champions_wall(seasons):
+    """Every world champion as a grid of small cards: year, name, wins and points.
+    `seasons` = /data/summary's per_season rows; seasons without champion fields are skipped."""
+    cards = []
+    for row in seasons:
+        if not row.get("champion_name"):
+            continue
+        wins = row.get("champion_wins") or 0
+        cards.append(f'<div class="card" title="{html.escape(row["champion_name"])}, {row["season"]}">'
+                     f'<div class="year">{row["season"]}</div>'
+                     f'<div class="name">{html.escape(row["champion_name"])}</div>'
+                     f'<div class="stats">{wins} win{"" if wins == 1 else "s"} · '
+                     f'{row["champion_points"]:g} pts</div></div>')
+    if cards:
+        st.html('<div class="wall">' + "".join(cards) + "</div>")
+    return len(cards)
+
+
+def podium(top):
+    """The three most likely champions on a podium. `top` = up to 3 (label, probability) pairs, most likely
+    first; drawn in podium order P2, P1, P3. Labels and percentages are text, so nothing relies on colour."""
+    steps = {1: "p1", 2: "p2", 3: "p3"}
+    places = [(place, label, p) for place, (label, p) in enumerate(top[:3], start=1)]
+    order = [x for place in (2, 1, 3) for x in places if x[0] == place]
+    st.html('<div class="podium" role="img" aria-label="Podium: '
+            + "; ".join(f"P{pl} {html.escape(lb)} {p:.1%}" for pl, lb, p in places) + '">'
+            + "".join(f'<div class="step {steps[pl]}"><div class="who">{html.escape(lb)}</div>'
+                      f'<div class="pct">{p:.1%}</div><div class="block">P{pl}</div></div>'
+                      for pl, lb, p in order)
+            + "</div>")
 
 
 def starting_lights():

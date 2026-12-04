@@ -156,3 +156,23 @@ def test_pages_survive_answers_without_driver_names(api, monkeypatch, page):
     monkeypatch.setattr(api_client, "_send", without_names)
     at = AppTest.from_file(str(DASHBOARD / "views" / f"{page}.py"), default_timeout=60).run()
     assert not at.exception, at.exception
+
+
+def test_champions_wall_skips_seasons_without_a_champion(monkeypatch):
+    import ui
+    shown = []
+    monkeypatch.setattr(ui.st, "html", shown.append)
+    rows = [{"season": 2008, "champion_name": "Lewis Hamilton", "champion_points": 98.0, "champion_wins": 5},
+            {"season": 2009, "champion_name": None}]                       # e.g. an older API answer
+    assert ui.champions_wall(rows) == 1
+    assert "Lewis Hamilton" in shown[0] and "5 wins · 98 pts" in shown[0]
+
+
+def test_podium_is_drawn_in_podium_order(monkeypatch):
+    import ui
+    shown = []
+    monkeypatch.setattr(ui.st, "html", shown.append)
+    ui.podium([("Felipe Massa", 0.8161), ("Lewis Hamilton ★ real champion", 0.1839), ("Kimi Räikkönen", 0.0)])
+    label, visible = shown[0].split('">', 1)              # screen-reader label, then the visible podium
+    assert visible.index("Lewis Hamilton") < visible.index("Felipe Massa") < visible.index("Kimi")   # P2, P1, P3
+    assert "P1 Felipe Massa 81.6%" in label

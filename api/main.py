@@ -117,6 +117,10 @@ class SeasonSummary(BaseModel):
     drivers: int
     results: int
     by_category: dict[str, int]
+    champion_id: str | None = None          # the official world champion (from official_standings)
+    champion_name: str | None = None
+    champion_points: float | None = None
+    champion_wins: int | None = None
 
 
 class Summary(BaseModel):
@@ -241,8 +245,8 @@ def data_results(
 
 @app.get("/data/summary", response_model=Summary, tags=["data"])
 def data_summary(conn=Depends(get_conn)):
-    """Counts for the whole dataset and for each season: races, drivers, results, and how results ended
-    (by status category). The database does the counting, so this is one small answer however many
+    """Counts for the whole dataset and for each season: races, drivers, results, how results ended
+    (by status category), and the official champion (name, points, wins). The database does the counting, so this is one small answer however many
     rows there are: the dashboard's Overview uses it instead of downloading every result."""
     totals = conn.execute("SELECT COUNT(DISTINCT season), MIN(season), MAX(season), "
                           "COUNT(DISTINCT season || '-' || round), COUNT(*), COUNT(DISTINCT driver_id) "
@@ -254,6 +258,17 @@ def data_summary(conn=Depends(get_conn)):
     for season, category, n in conn.execute(
             "SELECT season, status_category, COUNT(*) FROM results GROUP BY season, status_category"):
         per_season[season]["by_category"][category] = n
+    # The official champion of each season, with their points and race wins (for the Overview's champions wall).
+    for season, driver_id, name, points, wins in conn.execute(
+            "SELECT o.season, o.driver_id, "
+            "  (SELECT r.driver_name FROM results r WHERE r.season = o.season AND r.driver_id = o.driver_id LIMIT 1), "
+            "  o.points, "
+            "  (SELECT COUNT(*) FROM results r WHERE r.season = o.season AND r.driver_id = o.driver_id "
+            "     AND r.classified = 1 AND r.finish_pos = 1) "
+            "FROM official_standings o WHERE o.position = 1"):
+        if season in per_season:
+            per_season[season] |= {"champion_id": driver_id, "champion_name": name,
+                                   "champion_points": points, "champion_wins": wins}
     keys = ["seasons", "first_season", "last_season", "races", "results", "drivers"]
     return dict(zip(keys, totals)) | {"per_season": list(per_season.values())}
 

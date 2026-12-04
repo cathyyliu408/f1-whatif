@@ -40,9 +40,9 @@ with st.sidebar:
         # The free hosted API sleeps after 15 minutes without visitors; the first request wakes it.
         with st.spinner("Connecting to the API (if it was asleep, this takes up to a minute)..."):
             api_client.health()
-        st.success(f"API connected: {api_client.API_URL}", icon="🟢")
+        st.success(f"**Green flag:** API connected: {api_client.API_URL}", icon="🟢")
     except api_client.APIError as error:
-        st.error(error.message, icon="🔴")
+        st.error(f"**Red flag:** {error.message}", icon="🚩")
     st.caption("BIS 634 final project · Cathy Liu & Ashley Huang · data: Jolpica-F1")
 
 page.run()

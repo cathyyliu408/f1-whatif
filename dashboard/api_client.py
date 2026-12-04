@@ -135,6 +135,7 @@ def all_results(season=None, driver=None):
 
 @st.cache_data(ttl=CACHE_SECONDS, show_spinner=False)
 def summary():
+    # response v2: per_season rows include champion_id / champion_name / champion_points / champion_wins
     return get("/data/summary")
 
 

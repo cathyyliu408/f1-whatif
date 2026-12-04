@@ -39,7 +39,7 @@ else:
     try:
         points = [float(p) for p in text.replace(";", ",").split(",") if p.strip()]
     except ValueError:
-        st.error("Points must be numbers separated by commas, e.g. 10, 6, 4, 3, 2, 1")
+        st.error("**Red flag:** points must be numbers separated by commas, e.g. 10, 6, 4, 3, 2, 1", icon="🚩")
         st.stop()
     result = calls(api_client.rescore_custom, season, tuple(points), fl, 10, quirks)
     st.caption("Custom rules here have no sprint points.")
@@ -55,10 +55,13 @@ m2.metric("Champion under these rules", names[new],
 m3.metric("Kendall's tau, official top 10", f"{result['kendall_tau_top10']:.2f}",
           help="How similar the order of the official top 10 is under these rules: 1 = same order, 0 = unrelated.")
 if result["approximate"]:
-    st.warning(f"{season} is before 1991: dropped scores and shared drives are not modelled, "
-               "so this re-scoring is approximate.")
+    st.warning(f"**Yellow flag:** {season} is before 1991: dropped scores and shared drives are not modelled, "
+               "so this re-scoring is approximate.", icon="🟡")
 for note in result["notes"]:
-    st.info(note)
+    if "Excluded" in note:          # Schumacher 1997: in F1 the black flag means disqualification
+        st.info(f"**Black flag:** {note}", icon="🏴")
+    else:
+        st.info(note)
 
 # Title race chart
 st.subheader("The title race under these rules")
