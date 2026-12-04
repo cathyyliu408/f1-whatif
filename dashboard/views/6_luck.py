@@ -58,11 +58,13 @@ m3.metric("Results re-rolled", result["rerolled_results"],
 st.caption(("Saved result (precomputed)" if result["from_cache"] else "Computed live") +
            f" · {result['n']:,} simulations · seed {result['seed']}")
 if result["rerolled_results"] < 5:
-    st.warning("Very few results were re-rolled, so the luck index says little here. From 2023 on, most "
-               "retirements are recorded only as 'Retired' (category 'other'): tick 'Other' to include them.")
+    st.warning("**Yellow flag:** very few results were re-rolled, so the luck index says little here. From 2023 "
+               "on, most retirements are recorded only as 'Retired' (category 'other'): tick 'Other' to include "
+               "them.", icon="🟡")
 
 # Title probabilities with 95% intervals
 st.subheader("Chance of winning the title")
+ui.podium(list(zip(drivers["driver"], drivers["probability"]))[:3])
 top = drivers[(drivers["probability"] > 0) | (drivers["driver_id"] == champ)].head(8)
 fig = go.Figure(go.Bar(
     x=top["probability"], y=top["driver"], orientation="h",

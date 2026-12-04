@@ -57,6 +57,16 @@ ui.chart(fig, 420, "How each race result ended, by season (share of results)")
 ui.caption("mechanical failures (red) were about a third of all results until the 1990s and about 3% in the 2020s. "
            "The wider grey 'other' band from 2023 is a data limit: recent results often say only 'Retired'.")
 
+st.subheader("Every world champion")
+shown = ui.champions_wall(summary["per_season"])
+if shown:
+    names = [r["champion_name"] for r in summary["per_season"] if r.get("champion_name")]
+    top = max(names.count(n) for n in set(names))
+    leaders = " and ".join(sorted(n for n in set(names) if names.count(n) == top))     # ties are shared
+    st.caption(f"{shown} seasons, {len(set(names))} different champions; the most titles: {leaders} "
+               f"({top}{' each' if ' and ' in leaders else ''}). Points are the official totals (before 1991 only a driver's best results "
+               "counted). Hover a card for the full name.")
+
 with st.expander("Every status and the category we gave it"):
     st.dataframe(pd.DataFrame(status_table), hide_index=True, height=300)
     st.caption("Categories come from our hand-reviewed status_map.csv. Only 'mechanical' failures are re-rolled "

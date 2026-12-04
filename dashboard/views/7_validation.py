@@ -23,10 +23,10 @@ c1.metric("Seasons checked", report["seasons_checked"])
 c2.metric("Seasons matching exactly", report["seasons_matching"])
 c3.metric("Driver results compared", f"{seasons['drivers_compared'].sum():,}")
 if report["all_match"]:
-    st.success(f"All {report['seasons_checked']} seasons match the official standings: every driver's points "
-               "and the full order, including tie-breaks.", icon="✅")
+    st.success(f"**Green flag:** all {report['seasons_checked']} seasons match the official standings: every "
+               "driver's points and the full order, including tie-breaks.", icon="🟢")
 else:
-    st.error("Some seasons do not match; see the differences below.", icon="❌")
+    st.error("**Red flag:** some seasons do not match; see the differences below.", icon="🚩")
 
 fig = go.Figure(go.Bar(x=seasons["season"], y=seasons["drivers_compared"],
                        marker_color=[ui.GREEN if m else ui.VERMILION for m in seasons["match"]],
