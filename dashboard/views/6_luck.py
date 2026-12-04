@@ -71,7 +71,13 @@ fig = go.Figure(go.Bar(
     marker_color=[ui.ORANGE if d == champ else ui.BLUE for d in top["driver_id"]],
     error_x=dict(type="data", symmetric=False, array=top["ci_high"] - top["probability"],
                  arrayminus=top["probability"] - top["ci_low"], color="#D0D0D8", thickness=2),
-    text=[f"{p:.1%}" for p in top["probability"]], textposition="inside", insidetextanchor="start"))
+    # Long bars: the number inside the bar. Short bars, where it would not fit: no text here,
+    # an annotation just after the whisker instead (below), so it never overlaps the whisker.
+    text=[f"{p:.1%}" if p >= 0.1 else "" for p in top["probability"]], textposition="inside",
+    insidetextanchor="start", textangle=0))
+for driver, p, high in zip(top["driver"], top["probability"], top["ci_high"]):
+    if p < 0.1:
+        fig.add_annotation(x=high, y=driver, text=f"{p:.1%}", showarrow=False, xanchor="left", xshift=6)
 fig.update_yaxes(autorange="reversed", title="")
 ui.percent_axis(fig, "x", "Share of simulated seasons won (%), with 95% interval")
 ui.chart(fig, 120 + 45 * len(top))

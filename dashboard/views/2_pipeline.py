@@ -39,8 +39,13 @@ ui.caption("each stage only talks to the next one: this dashboard never reads th
 
 st.subheader("Rows in each table")
 row_counts = pd.DataFrame({"table": list(counts), "rows": list(counts.values())})
-fig = px.bar(row_counts, x="rows", y="table", orientation="h", log_x=True, text="rows",
+row_counts["label"] = [f"{n:,}" for n in row_counts["rows"]]          # 25,873 rather than 25873
+fig = px.bar(row_counts, x="rows", y="table", orientation="h", log_x=True, text="label",
              labels={"rows": "Rows (log scale)", "table": "Table"}, color_discrete_sequence=[ui.BLUE])
+# Numbers just past the end of each bar and always horizontal. (Inside the bars, Plotly turned the numbers
+# of the short bars sideways to make them fit.) The x axis gets room on the right for the longest label.
+fig.update_traces(textposition="outside", textangle=0, cliponaxis=False)
+fig.update_xaxes(range=[0, 5])                                       # 10^0 = 1 to 10^5 = 100,000 rows
 fig.update_yaxes(categoryorder="total ascending")
 ui.chart(fig, 380)
 ui.caption("results is the main table (one row per driver per race); the others describe or check it.")
