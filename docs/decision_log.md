@@ -14,31 +14,31 @@ Template:
 ---
 
 
-### 2026-12-03 — Cache every raw API response to disk
+### 2026-12-02 — Cache every raw API response to disk
 - What we did: acquire.py saves each Jolpica page as data/raw/{season}/{endpoint}_{offset}.json and skips any page already saved.
 - Alternative considered: download straight into memory / the database on every run.
 - What it costs: disk space (a few tens of MB); a cached page is never refreshed automatically.
 - Why it is acceptable: Jolpica allows only 500 requests per hour and has no uptime guarantee; with the cache a re-run costs zero requests and an interrupted run resumes where it stopped. We only download completed seasons, so cached pages do not go stale.
 
-### 2026-12-03 — Rate limiting: 0.25 s between requests and at most 450 per rolling hour
+### 2026-12-02 — Rate limiting: 0.25 s between requests and at most 450 per rolling hour
 - What we did: a limiter that keeps the time of every request in the last hour; it waits so requests are at least 0.25 s apart and never more than 450 in any 60 minutes. HTTP 429 and 5xx are retried with exponential backoff (1, 2, 4... s, honouring Retry-After), up to 6 attempts.
 - Alternative considered: a fixed 7.2 s sleep between every request (exactly 500/hour), or no limiter and relying on 429 errors.
 - What it costs: a full download can pause for up to an hour once it passes 450 requests.
 - Why it is acceptable: it keeps us safely under Jolpica's published limits (4/s burst, 500/hour sustained) without making small runs slow, and the 50-request margin covers retries.
 
-### 2026-12-03 — Download seasons 1950 to 2025 only
+### 2026-12-02 — Download seasons 1950 to 2025 only
 - What we did: LAST_SEASON = 2025, the latest completed season (2026 is still running in early December).
 - Alternative considered: include the current season.
 - What it costs: the 2026 season is not in the project.
 - Why it is acceptable: a season in progress would be cached half-finished and its official standings are not final, so it cannot be validated.
 
-### 2026-12-03 — What happened: HTTP 429 during the full download
+### 2026-12-02 — What happened: HTTP 429 during the full download
 - What we did: the full download (418 requests) received occasional HTTP 429 responses despite the 0.25 s spacing. Each succeeded on the first retry after waiting the server's Retry-After time (1–45 s); no page failed.
 - Alternative considered: slowing down to 1 request per second.
 - What it costs: a few extra minutes of waiting.
 - Why it is acceptable: Jolpica's effective burst limit is stricter than the published 4/s; the backoff handled it and the cache means we never need the full download again.
 
-### 2026-12-03 — Status categories (agreed by Cathy and Ashley)
+### 2026-12-02 — Status categories (agreed by Cathy and Ashley)
 - What we did: each of the 136 status texts maps to one of finished / mechanical / driver_error / collision / other in src/f1whatif/status_map.csv (reviewed by hand; 30 ambiguous rows carry a review note). Three group decisions:
   1. "Retired" → other: the cause is not stated.
   2. Punctures, tyre failures and debris → other: bad luck, but not the car breaking down.
@@ -47,19 +47,19 @@ Template:
 - What it costs: from 2023 Jolpica labels almost every DNF just "Retired" (2023: 40 of 50, 2024: 43 of 47, 2025: 46 of 55), so those seasons have almost no mechanical DNFs and the luck simulator cannot measure luck for them. Collisions never record who was at fault.
 - Why it is acceptable: calling "Retired" mechanical would re-roll crashes as if they were breakdowns, which is worse than admitting we do not know. We state the 2023–2025 limitation on the dashboard, and collisions are an optional Monte Carlo setting.
 
-### 2026-12-03 — Detecting half-points and double-points races
+### 2026-12-02 — Detecting half-points and double-points races
 - What we did: for each race, divide each scorer's official points by that era's table value. Flag the race (0.5 or 2.0) only when the winner's ratio AND the median ratio of all scorers round to the same factor.
 - Alternative considered: winner's points ÷ table winner points only (the original plan).
 - What it costs: races where the two disagree are left at 1 and listed for a human (8 races: 1950s shared drives such as the Indianapolis 500, and Brazil 1983 where 2nd place was disqualified and not reassigned).
 - Why it is acceptable: the winner-only rule falsely flagged the 1953 and 1955 Indianapolis 500s (shared drives split points among finishers). The combined rule finds exactly the 7 known cases, checked by hand: Spain 1975, Austria 1975, Monaco 1984, Australia 1991, Malaysia 2009 (all 0.5), Abu Dhabi 2014 (2.0), Belgium 2021 (0.5). All unclear races are before 1991, which is labelled approximate anyway.
 
-### 2026-12-03 — Small additions to the planned schema
+### 2026-12-02 — Small additions to the planned schema
 - What we did: added results.car_number (in the 1950s one driver could drive two cars in the same race, so driver + race is not unique) and a meta table holding data_version, a fingerprint of the raw files + status map that the Monte Carlo cache will use to detect stale results. Six raw rows have the car number written as the text "None"; we store NULL.
 - Alternative considered: drop duplicate driver rows; no data version.
 - What it costs: one extra column and a tiny table.
 - Why it is acceptable: dropping rows would lose real results; without a version, cached simulations could silently use old data.
 
-### 2026-12-03 — Check: summed points equal official standings (1991–2025)
+### 2026-12-02 — Check: summed points equal official standings (1991–2025)
 - What we did: summed each driver's official race + sprint points per season and compared them with official_standings.
 - Result: zero mismatches for every season from 1991 to 2025. This confirms the download and flattening are complete before we write our own scoring in Phase 3.
 
@@ -113,19 +113,19 @@ Template:
 - What we did: Phase 4 built the data and validation routes; each /analysis/... route is added in the Phase 5 step that writes that analysis.
 - Why: the route and the analysis it serves are reviewed together in one pull request.
 
-### 2026-12-04 — Analysis 1: how we compare re-scored and official standings
+### 2026-12-03 — Analysis 1: how we compare re-scored and official standings
 - What we did: for each season, the new champion is compared with the official one (champion_changed), and the order of the official top 10 is compared using Kendall's tau (1 = same order, 0 = unrelated). flips() repeats this for every season under one points system.
 - Alternative considered: Spearman's rank correlation; comparing the whole table instead of the top 10.
 - What it costs: tau only looks at the official top 10, so changes further down are ignored.
 - Why it is acceptable: the title and the top places are what the question is about; positions far down are often ties between 0-point drivers, which would add noise. Kendall's tau is easy to explain: the share of pairs of drivers that stay in the same order, minus the share that swap.
 
-### 2026-12-04 — Analysis 1: Schumacher 1997 is left out of every re-scored table
+### 2026-12-03 — Analysis 1: Schumacher 1997 is left out of every re-scored table
 - What we did: drivers excluded from a championship (official points but no official position: only Michael Schumacher in 1997) are removed from the re-scored standings, and the response carries a note.
 - Alternative considered: keep him in, so he could "win" 1997 under another system.
 - What it costs: none of his 1997 results count toward a re-scored title.
 - Why it is acceptable: he was disqualified from the 1997 championship as a penalty; no points system would have made him champion.
 
-### 2026-12-04 — Analysis 1: results found
+### 2026-12-03 — Analysis 1: results found
 - Built-in check: re-scoring 1991–2025 with the real rules never changes the champion (tau > 0.99 everywhere).
 - Titles that change hands from 1991 on: 2008 Hamilton → Massa under 1991–2002 and 1950s/1961–1990 rules (Massa had more wins); 1994 Schumacher → Hill under most other systems; 1999 Häkkinen → Irvine under the 2003–2009 and 2010 tables; 2016 Rosberg → Hamilton and 2025 Norris → Verstappen under 1991–2002 rules.
 - Reflection: the flips are not random; each one follows from *how* a driver collected points.
@@ -134,27 +134,27 @@ Template:
   - 2016 and 2025 under the 1991–2002 table are exact ties on points (136–136 and 165–165), decided by countback: Hamilton and Verstappen had one more win each. A title decided only by the tie-break rule shows how close those seasons were.
   - 1994 was the least surprising: Schumacher started only 14 of 16 races and was disqualified twice, yet still won by 1 point, so almost any other table gives the title to Hill (252 vs 236 under the 2010 table).
 
-### 2026-12-04 — Analysis 1: cumulative-points chart ignores dropped scores
+### 2026-12-03 — Analysis 1: cumulative-points chart ignores dropped scores
 - What we did: the race-by-race chart adds up points as they were won; a custom best_n rule only affects final totals.
 - Why it is acceptable: no preset uses best_n; for a custom best_n the final standings are still correct, and the chart shows the season as it unfolded.
 
-### 2026-12-04 — Analysis 2: how we make "nearby" points tables
+### 2026-12-03 — Analysis 2: how we make "nearby" points tables
 - What we did: each position's points are multiplied by (1 + e), e ~ Uniform(−delta, +delta), independently per position; then the table is sorted high to low. K = 1000 tables, seed 42, delta 0.2 by default (slider 0–0.5).
 - Alternative considered: adding the same amount to every position; changing only the winner's points; not re-sorting.
 - What it costs: Uniform noise is a modelling choice (every change up to ±delta equally likely); only the race table is changed, while sprint points and the fastest-lap bonus stay fixed.
 - Why it is acceptable: relative (percentage) changes keep the table's shape for any era (8 points or 25 for a win); re-sorting keeps every table a sensible points system (a win is never worth less than 2nd). Changing only the race table isolates the question "does the race points table decide the title?"
 
-### 2026-12-04 — Analysis 2: the reference champion
+### 2026-12-03 — Analysis 2: the reference champion
 - What we did: robustness = share of tables in which the champion under the UNCHANGED table still wins. With the default rules=official, that is the real champion.
 - Why: it makes delta = 0 give exactly 100% for any starting table (our built-in check), and lets a user ask "how robust would this title have been under the 2010 table?" too.
 
-### 2026-12-04 — Analysis 2: fast scoring with one matrix multiplication
+### 2026-12-03 — Analysis 2: fast scoring with one matrix multiplication
 - What we did: for each season we count how many times each driver finished in each position (weighted by the half/double-points multiplier). Points for all K tables = finishes matrix × tables matrix (NumPy). Exact ties are broken by countback order.
 - Alternative considered: calling score_season() K times per season.
 - What it costs: a second scoring path that could disagree with score_season().
 - Why it is acceptable: a test checks that both give the same champion for every season, and it is about 300 times faster (measured for 2008: 3.8 s with score_season, 13 ms with the matrix): all 76 seasons with 1000 tables each take under 1 second, so the dashboard slider responds instantly. This is one of our concrete scalability fixes (vectorize with NumPy).
 
-### 2026-12-04 — Analysis 2: results found (delta = 0.2, K = 1000, seed 42)
+### 2026-12-03 — Analysis 2: results found (delta = 0.2, K = 1000, seed 42)
 - 25 of the 35 titles from 1991 on are fully robust (100%).
 - Most fragile: 2007 Räikkönen 56% (Hamilton 30%, Alonso 14%), 2003 Schumacher 57%, 2012 Vettel 59%, 2025 Norris 62%, 1994 Schumacher 65%, 2008 Hamilton 72%.
 - 2008 curve: 99% at ±5%, 87% at ±10%, 72% at ±20%, 54% at ±50%: even small changes to the table put Hamilton's title at risk.
@@ -163,37 +163,37 @@ Template:
   - The fragile titles (2007, 2003, 2012, 2025, 1994, 2008) are the famous last-race deciders, which reassured us that the method measures something real.
   - Our view: a title at 100% (25 of 35 since 1991) was won clearly enough that the choice of points table didn't matter. A title near 55–65% was decided by the rules as much as by the racing, which doesn't make it undeserved, because everyone raced under the same known rules.
 
-### 2026-12-04 — Analysis 3: what a re-rolled result is drawn from
+### 2026-12-03 — Analysis 3: what a re-rolled result is drawn from
 - What we did: a result lost to bad luck gets a finishing position drawn at random from the positions the same driver actually finished in that season (bootstrap). Drivers with fewer than 3 finishes also use their teammate's finishes. Option `method=median`: always their middle finish.
 - Alternative considered: their grid position; a distribution fitted to all drivers; the position they were running in when they retired (not in our data).
 - What it costs: it assumes the lost race would have gone like a typical race for that driver that season, ignoring the circuit and how the race was going. Three finishes is a judgment call for "enough".
 - Why it is acceptable: it uses real form from the same season and the same car, needs no invented distribution, and the teammate fallback covers drivers who retired almost every race.
 
-### 2026-12-04 — Analysis 3: insert and shift
+### 2026-12-03 — Analysis 3: insert and shift
 - What we did: the re-rolled driver is put in at the drawn place and everyone at or below moves down one. With several re-rolled drivers in one race, they are put in one at a time in random order. The real fastest-lap holder keeps the bonus if their new place still qualifies.
 - Alternative considered: giving the driver the points for that place without moving anyone (two drivers would score for the same place).
 - What it costs: a rival who really finished ahead keeps that place only if the draw is lower; the rest of the field is assumed to keep its order.
 - Why it is acceptable: every race result stays a valid order (one driver per place), so the normal scoring code applies unchanged. A test with a 4-race made-up season checks the result by hand.
 
-### 2026-12-04 — Analysis 3: only unclassified results are re-rolled
+### 2026-12-03 — Analysis 3: only unclassified results are re-rolled
 - What we did: a result is re-rolled only if the driver was NOT classified and the status category is in `luck` (default: mechanical).
 - What it costs: 181 results from 1991 on are classified but mechanical (the driver retired near the end and still counted as finishing), e.g. Massa's engine failure 3 laps from the end in Hungary 2008, classified 17th. These keep their real place.
 - Why it is acceptable: a classified result already earned its real points; deciding how much better it "should" have been would need lap data we don't have.
 - Data limit: 2023–2025 record almost every retirement as just "Retired" (category other), so with the default settings 2023 has 1 re-rolled result and 2024–2025 have none. Their luck index of 1.0 says nothing about luck. We report `rerolled_results` with every answer so this is visible.
 
-### 2026-12-04 — Analysis 3: speed and the cache
+### 2026-12-03 — Analysis 3: speed and the cache
 - What we did: all N simulations are run at once with NumPy arrays of shape (N, drivers in the race), one race at a time; ties for the title are broken by countback only in the few simulations that need it. The default results (official rules, mechanical, bootstrap, N = 10,000, seed 42) for 1991–2025 are saved in the mc_cache table by `make precompute` (also part of `make data`), keyed by the parameters and the data_version.
 - Alternative considered: a Python loop over simulations (score_season() 10,000 times: minutes per season); caching every new request into the database (the plan said: run custom settings live with N = 2,000 and cache them).
 - What it costs: the committed database grows by about 0.4 MB; a cached result is only used if data_version still matches (after `make data` the cache is rebuilt).
 - Why it is acceptable: one season at N = 10,000 takes about 0.1 s live, so custom settings need neither a smaller N nor a cache. The API never writes to the database, so running it never changes the committed f1.sqlite. Precomputing all 35 seasons takes about 6 s.
 
-### 2026-12-04 — Analysis 3: checks
+### 2026-12-03 — Analysis 3: checks
 - `luck=none` (nothing re-rolled) gives the real champion 100% in every season, and every simulation then equals score_season() exactly for every preset.
 - Five seeds give overlapping 95% intervals (2008).
 - From N = 5,000 to N = 10,000 no estimate moves by 1 percentage point or more, in any season.
 - Known case: Hamilton's 2016 Malaysia engine failure is re-rolled and gives him about 17 points back.
 
-### 2026-12-04 — Analysis 3: results found (default settings, N = 10,000, seed 42)
+### 2026-12-03 — Analysis 3: results found (default settings, N = 10,000, seed 42)
 - Luckiest titles (real champion's probability): 2016 Rosberg 4% (Hamilton 96%), 2003 Schumacher 9% (Räikkönen 49%, Montoya 42%), 2008 Hamilton 18% (Massa 82%), 2009 Button 30% (Vettel 70%), 1991 Senna 40% (Mansell 60%), 1993 Prost 64%, 1994 Schumacher 71%, 1999 Häkkinen 76%.
 - 23 of the 35 titles stay at 99% or more (17 at exactly 100%, including 2023–2025, see the data limit above).
 - 2008 is fragile in both analyses: 72% robust to the points table, 18% luck index.
@@ -203,23 +203,23 @@ Template:
   - What surprised us: the insert-and-shift rule makes re-rolls cost the leaders points, not only gain points for the driver who broke down. A frontrunner with few breakdowns of their own can still lose a lot. That is a real effect (fewer breakdowns ahead means fewer places gained), but it makes the luck index for seasons with many breakdowns (1990s–early 2000s) partly a measure of how unreliable the whole field was.
   - Data limit we would fix with more time: 2023–2025 label retirements only "Retired", so their 100% means nothing.
 
-### 2026-12-04 — Dashboard: FastAPI + Streamlit instead of Flask
+### 2026-12-03 — Dashboard: FastAPI + Streamlit instead of Flask
 - What we did: kept FastAPI for the API and built the dashboard in Streamlit (Plotly charts). The instructor said Flask is optional.
 - Alternative considered: one Flask app serving HTML pages and JSON (as shown in class).
 - What it costs: two processes to start (`make api`, `make dashboard`) and two things to host; less control over page layout than hand-written HTML.
 - Why it is acceptable: FastAPI checks every parameter from type hints (422 with the field name) and writes interactive docs at /docs for free; Streamlit gives sliders, forms and interactive charts in a few lines of Python, so our time went into the analyses. Keeping them separate also proves the dashboard only uses the API.
 
-### 2026-12-04 — Dashboard: every number comes through the API
+### 2026-12-03 — Dashboard: every number comes through the API
 - What we did: the dashboard gets data only from `dashboard/api_client.py` (HTTP requests to API_URL, default http://localhost:8000). Each page lists the exact URLs it called in an expander. A test fails if any dashboard file imports our analysis code, the API code or sqlite3.
 - Alternative considered: importing the analysis functions directly (faster, no server needed).
 - What it costs: the API must be running; each page makes 1–27 requests.
 - Why it is acceptable: it is the project requirement, it means anyone can check our numbers with the same URLs, and a hosted dashboard can point at a hosted API by changing API_URL. Answers are cached for an hour (st.cache_data), so moving between pages doesn't repeat requests; the Overview's 26 pages of results load in under a second locally.
 
-### 2026-12-04 — Dashboard: page files live in dashboard/views/, not dashboard/pages/
+### 2026-12-03 — Dashboard: page files live in dashboard/views/, not dashboard/pages/
 - What we did: the menu (with sections) is built with st.navigation in app.py; the page files are in views/.
 - Why: Streamlit treats a folder named pages/ as an automatic page list. With both, opening a page's link directly skipped app.py (no sidebar sections, no API status). We found this while clicking through the pages.
 
-### 2026-12-04 — Dashboard: charts and accessibility
+### 2026-12-03 — Dashboard: charts and accessibility
 - What we did: Okabe-Ito colour-blind-safe palette; the real champion is always orange AND marked "★ real champion" in the legend or label; every axis has a title with units; every chart has a one-line "What to look for" caption; chart titles are written above the charts.
 - Choices of chart: line chart of cumulative points (shows when a title was decided, which a final-standings bar hides); heatmap for the flip grid (season × points system at a glance); bars with 95% error bars for title chances; overlaid histograms for the top two's final points; convergence line on a log scale.
 - Testing: tests/test_dashboard.py runs every page with Streamlit's AppTest against our real API in-process (FastAPI's TestClient instead of HTTP), and checks the API-down message, the 422 message for a bad custom table, and that each page lists its API calls.
@@ -228,7 +228,7 @@ Template:
   - Flip grid and the robustness "who wins" table: hover text and table rows show driver IDs (`hamilton`, `massa`) instead of full names, because those API routes return only IDs. We would add names to the API responses.
   - Overview "How did races end?" stacked area: the thin bands (collision, driver error) are hard to compare over time. Small multiples (one line per category) would be easier to read.
 
-### 2026-12-04 — Hosting: API on Render, dashboard on Streamlit Community Cloud
+### 2026-12-03 — Hosting: API on Render, dashboard on Streamlit Community Cloud
 - What we did: the API runs as a free Render web service described in `render.yaml` (start command `uvicorn api.main:app --host 0.0.0.0 --port $PORT`, health check /health). The dashboard runs on Streamlit Community Cloud from `dashboard/app.py`, with its own small `dashboard/requirements.txt` (streamlit, plotly, pandas, requests) and `API_URL` in its secrets. The database ships inside the repo, so the API starts without downloading anything.
 - Alternative considered: one host for both (e.g. two Render services, or a single server); a paid always-on plan.
 - What it costs: free services sleep (Render after 15 minutes idle; about a minute to wake), and Render's free plan has 0.1 CPU, so the first visit to the "every season" analyses is slow (the flip grid can take 20–30 s). A private repo would make the dashboard private (viewers must sign in).
@@ -237,20 +237,20 @@ Template:
 - Deployed 2026-12-03: API at https://f1-whatif-api.onrender.com, dashboard at https://f1-whatif-bis634.streamlit.app (sidebar confirms "API connected" to the Render URL). On the free API, /validate took 6.5 s against 0.3 s locally (about 20 times slower), as expected for 0.1 CPU.
 - While the repo is private, the dashboard is private too (viewers must be invited by email and sign in); we will make the repo public or invite the graders, depending on what the instructor allows.
 
-### 2026-12-04 — Speed: save the slow "every season" answers in advance
+### 2026-12-03 — Speed: save the slow "every season" answers in advance
 - What we did: `make precompute` now also saves the answers of the three routes that re-score every season (`/validate`, `/analysis/flips` for every points system with and without half-points races, `/analysis/robustness` for every slider position) in the mc_cache table, keyed by the parameters and data_version (`src/f1whatif/saved.py`). Any other setting is computed once and kept in the API's memory (at most 200 answers). The dashboard rounds the slider value to 2 decimals so it asks for exactly the saved setting.
 - Why: on the free hosted API (0.1 CPU), /validate took 6.5 s and each flips call several seconds; the re-scoring page needs five flips calls, so its first visit could take about a minute.
 - Alternative considered: computing these when the API starts (it would make every wake-up slower, and the free API wakes up often); a bigger paid server.
 - What it costs: the committed database grows by about 0.3 MB (24 saved answers), and after changing the data we must run `make precompute` (part of `make data`; a test fails if a saved answer is missing).
 - How we checked: the 19 slow API answers (all 12 flips settings, validation, robustness at several settings) were saved from the old code and compared byte for byte with the new code, both computed and saved: identical. Locally a flips call went from about 550 ms to 2 ms.
 
-### 2026-12-04 — Dashboard: racing-inspired look
+### 2026-12-03 — Dashboard: racing-inspired look
 - What we did: a dark "asphalt and carbon" theme with a racing-red accent (`.streamlit/config.toml`), the Titillium Web font (free, Google Fonts), our own chequered-flag logo (`dashboard/assets/logo.svg`), a chequered strip and a short race-style label above every page title (e.g. "Analysis 2 · sensitivity"), and five red starting lights on the Overview page. Three colours that only worked on a white background were changed (pipeline diagram, flip-grid "no change" cells, 95% interval whiskers).
 - What we kept: every chart still uses the colour-blind-safe Okabe-Ito palette, and the real champion is still orange plus "★ real champion". The red accent is only used for buttons, sliders and decoration, never to encode data. Page titles stay plain so the purpose of each page is clear.
 - Alternative considered: Formula 1's own logo, font and exact brand red. Rejected: they are trademarks, our About page says we are not affiliated, and the project should not look official.
 - What it costs: dark themes reduce contrast for some readers, so the text colour (#F1F1F3 on #0E0E11) is kept near-white; the fonts load from Google Fonts (the site falls back to a standard font if that fails).
 
-### 2026-12-04 — Outside code review (Codex): what it found and what we changed
+### 2026-12-03 — Outside code review (Codex): what it found and what we changed
 We gave a second AI tool (OpenAI Codex) a written brief of the project and asked it to review the code only, without changing anything. It reproduced our headline numbers (35/35 validation, the flips, robustness and luck indexes) and reported the issues below. We checked each one ourselves before fixing it.
 
 1. **Disqualified drivers counted as finishers (cleaning).** Jolpica lists a few disqualified drivers with a numeric position: Russell, Belgium 2024 (20th); Hamilton and Leclerc, USA 2023 (19th, 20th). We counted any numeric position as a finish, so a custom table with 19 or 20 scoring places gave them points, and their luck-simulator pools and countback included those places. We also found Lauda, USA 1972 (19th, status "Not classified"). **Fix:** a numeric position is not a finish when the status is Disqualified, Excluded or Not classified (4 rows; `position_text` still keeps the provider's value, and the cleaning log reports the count). The database was rebuilt from the raw cache (no new download) and the saved answers recomputed. **Effect:** none on anything we report: validation still 35/35, all 24 saved flips/robustness/validation answers are byte-for-byte identical, and no luck index changed, because these places never score under any real points table. Regression tests: Belgium 2024 in the database, and a 20-place table through the API.
