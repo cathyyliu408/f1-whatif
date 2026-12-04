@@ -102,6 +102,7 @@ include_old = st.toggle("Include seasons before 1991 (approximate)", False, key=
 grid = []
 for name in [r["name"] for r in presets]:
     flips = calls(api_client.flips, name, quirks)
+    api_client.forget_if_incomplete(api_client.flips, all("champion_new_name" in r for r in flips["seasons"]))
     for row in flips["seasons"]:
         grid.append(row | {"preset": name})
 grid = pd.DataFrame(grid)

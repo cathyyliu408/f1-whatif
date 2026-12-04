@@ -16,7 +16,10 @@ Stale answers after an API change: Streamlit's cache key includes the code of th
 When an API route's answer gains new fields, bump the "response vN" comment in that function below:
 its old cached answers are then no longer used. (Why: on 2026-12-03 the dashboard redeployed before
 the API did, cached answers without the new driver-name fields for an hour, and two pages crashed.)
-The pages also fall back to driver IDs if a name field is missing.
+The pages also fall back to driver IDs if a name field is missing, and call forget_if_incomplete():
+if a cached answer lacks fields this dashboard expects (the new dashboard can start a minute before the
+new API during a deploy), that function's cached answers are dropped, so the next page load asks again
+instead of showing the incomplete answer for up to an hour.
 """
 
 import os
@@ -88,6 +91,13 @@ def _send(method, url, body=None):
     return response.json()
 
 
+def forget_if_incomplete(cached_function, complete):
+    """Drop `cached_function`'s cached answers when the answer we got is missing expected fields."""
+    if not complete:
+        cached_function.clear()
+    return complete
+
+
 def get(path, params=None):
     url = url_for(path, params)
     return _send("GET", url), url
@@ -135,7 +145,7 @@ def all_results(season=None, driver=None):
 
 @st.cache_data(ttl=CACHE_SECONDS, show_spinner=False)
 def summary():
-    # response v2: per_season rows include champion_id / champion_name / champion_points / champion_wins
+    # response v3: per_season rows include champion_id / champion_name / champion_points / champion_wins
     return get("/data/summary")
 
 

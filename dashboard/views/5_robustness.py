@@ -64,6 +64,7 @@ with left:
 with right:
     share = pd.DataFrame({"driver": list(row["title_share"]), "share of tables won": list(row["title_share"].values())})
     names = row.get("driver_names", {})          # older API answers have no names: fall back to IDs
+    api_client.forget_if_incomplete(api_client.robustness, "driver_names" in row)
     share["driver"] = [ui.name_with_mark(names.get(d, d), d == row["champion_reference"])
                        for d in share["driver"]]
     st.markdown(f"**Who wins the {k:,} tables at ±{delta:.0%}**")
