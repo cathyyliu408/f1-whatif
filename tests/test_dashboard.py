@@ -176,3 +176,26 @@ def test_podium_is_drawn_in_podium_order(monkeypatch):
     label, visible = shown[0].split('">', 1)              # screen-reader label, then the visible podium
     assert visible.index("Lewis Hamilton") < visible.index("Felipe Massa") < visible.index("Kimi")   # P2, P1, P3
     assert "P1 Felipe Massa 81.6%" in label
+
+
+def test_overview_heals_itself_after_an_incomplete_cached_answer(api, monkeypatch):
+    """During a deploy the new dashboard can get an old summary without champions. The page must not
+    crash, and the next load must ask the API again (not reuse the incomplete answer for an hour)."""
+    original, summary_requests = api_client._send, []
+
+    def old_api(method, url, body=None):
+        data = original(method, url, body)
+        if "/data/summary" in url:
+            summary_requests.append(url)
+            for row in data["per_season"]:
+                for key in ("champion_id", "champion_name", "champion_points", "champion_wins"):
+                    row.pop(key, None)
+        return data
+
+    monkeypatch.setattr(api_client, "_send", old_api)
+    page = str(DASHBOARD / "views" / "1_overview.py")
+    at = AppTest.from_file(page, default_timeout=60).run()
+    assert not at.exception, at.exception
+    assert any("reload" in c.value for c in at.caption)
+    AppTest.from_file(page, default_timeout=60).run()
+    assert len(summary_requests) == 2          # the incomplete answer was not kept in the cache

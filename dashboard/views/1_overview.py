@@ -59,6 +59,8 @@ ui.caption("mechanical failures (red) were about a third of all results until th
 
 st.subheader("Every world champion")
 shown = ui.champions_wall(summary["per_season"])
+if not api_client.forget_if_incomplete(api_client.summary, all(r.get("champion_name") for r in summary["per_season"])):
+    st.caption("The champions will appear when you reload the page (the API was still updating).")
 if shown:
     names = [r["champion_name"] for r in summary["per_season"] if r.get("champion_name")]
     top = max(names.count(n) for n in set(names))
