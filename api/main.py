@@ -21,6 +21,7 @@ import sqlite3
 from typing import Any, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 
 from f1whatif import db, rules, saved, validation
@@ -182,6 +183,14 @@ class ValidationReport(BaseModel):
 #---------------------------------------------------------------------------
 #Routes
 #---------------------------------------------------------------------------
+#The home address (https://.../ with nothing after it) has no data of its own, so it sends the visitor
+#to the interactive docs instead of answering "Not Found". include_in_schema=False keeps this
+#convenience out of the route list in /docs.
+@app.get("/", include_in_schema=False)
+def home():
+    return RedirectResponse("/docs")          #the browser is told to open /docs instead
+
+
 #tags group the routes into sections in /docs.
 @app.get("/health", response_model=Health, tags=["meta"])
 def health():

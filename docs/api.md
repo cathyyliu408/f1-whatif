@@ -35,6 +35,14 @@ GET /data/results?limit=5000
 
 ---
 
+## GET /
+
+The API's home address has no data of its own: it redirects (HTTP 307) to the interactive docs at `/docs`,
+so a visitor who opens the bare address lands somewhere useful instead of seeing `{"detail": "Not Found"}`.
+It is not listed in `/docs`.
+
+---
+
 ## GET /health
 
 Is the API running?
