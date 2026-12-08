@@ -54,13 +54,13 @@ API URLs it used in an expander at the bottom.
 
 | Page | What you can do |
 |---|---|
-| Overview | races, drivers and how races ended, 1950–2025 |
+| Overview | races, drivers and how races ended, every world champion, 1950–2026 |
 | Pipeline | the six stages, live row counts, the cleaning log, every table and column |
 | Data explorer | filter results by season and driver, download as CSV |
 | What-if re-scoring | re-score a season under a preset or your own points table; title-race chart; flip grid |
 | Title robustness | ±delta slider; robustness of every season; robustness curve for one season |
 | Luck simulator | choose what counts as bad luck, method, N, seed; title chances with 95% intervals, histogram, convergence |
-| Validation | our standings vs the official ones, 1991–2025 |
+| Validation | our standings vs the official ones, 1991–2026 |
 | API docs | copyable example requests, and a "try it" button |
 | About and limitations | assumptions, data limits, credits |
 
@@ -68,7 +68,7 @@ To point the dashboard at an API running somewhere else: `API_URL=https://... ma
 (the hosted dashboard sets `API_URL` in its Streamlit secrets instead).
 
 ## Data
-Source: every Formula 1 race result 1950–2025 from the Jolpica-F1 API.
+Source: every Formula 1 race result 1950–2026 from the Jolpica-F1 API.
 `make data` downloads it (cached in `data/raw/`, not committed) and builds
 `data/f1.sqlite` (committed), with these tables:
 

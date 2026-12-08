@@ -30,7 +30,7 @@ st.markdown("""
   38 of their 41 champions still match, but we only claim exact results from 1991 on.
 - **Status categories** (mechanical, collision, driver error, other) are our own grouping of 136 status texts.
   Some calls are judgment calls (e.g. "Accident" without saying who caused it).
-- **2023–2025 say only "Retired"** for most retirements, so the default luck simulator re-rolls almost nothing
+- **2023–2026 say only "Retired"** for most retirements, so the default luck simulator re-rolls almost nothing
   in those seasons. Their 100% luck index says nothing about luck.
 - **Classified retirements** (a car that broke in the last laps but was still classified, like Massa in
   Hungary 2008) keep their real place.
@@ -40,7 +40,7 @@ st.markdown("""
 
 st.subheader("Data source and licence")
 st.markdown("""
-Race results 1950–2025 from the **[Jolpica-F1 API](https://github.com/jolpica/jolpica-f1)**, the community
+Race results 1950–2026 from the **[Jolpica-F1 API](https://github.com/jolpica/jolpica-f1)**, the community
 successor to the Ergast API, used under **CC BY-NC-SA 4.0** (attribution, non-commercial, share-alike).
 This site is a non-commercial student project. Formula 1 is a trademark of Formula One Licensing B.V.;
 this project is not affiliated with Formula 1.

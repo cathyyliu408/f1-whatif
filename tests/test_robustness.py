@@ -88,7 +88,7 @@ def test_curve_starts_at_one_and_covers_all_deltas(conn):
 # ---------------------------------------------------------------------------
 def test_api_all_seasons(conn):
     body = client.get("/analysis/robustness", params={"k": 200}).json()
-    assert len(body["seasons"]) == 76 and body["curve"] is None
+    assert len(body["seasons"]) == 77 and body["curve"] is None
     assert all(0 <= s["robustness"] <= 1 for s in body["seasons"])
 
 

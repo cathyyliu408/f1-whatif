@@ -139,7 +139,7 @@ def test_tiny_custom_table_keeps_the_right_champion():
 def test_data_summary_matches_the_results_table():
     body = client.get("/data/summary").json()
     assert body["results"] == client.get("/data/results", params={"limit": 1}).json()["total"]
-    assert body["seasons"] == len(body["per_season"]) == 76
+    assert body["seasons"] == len(body["per_season"]) == 77
     assert sum(s["results"] for s in body["per_season"]) == body["results"]
     assert all(sum(s["by_category"].values()) == s["results"] for s in body["per_season"])
 

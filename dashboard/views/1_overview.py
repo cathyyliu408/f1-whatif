@@ -14,7 +14,7 @@ at the end of the season is champion. **How many points each place is worth has 
 (8 for a win in 1950, 10 in 1991, 25 since 2010), and cars break down.
 This site asks how much those two things decided the titles: **would the champion change under another
 points system, under a slightly different one, or if cars had not broken down?**
-""", kicker="Lights out · 1950–2025")
+""", kicker="Lights out · 1950–2026")
 ui.starting_lights()
 
 # One request: the API counts races, drivers and results per season (GET /data/summary), so this page
@@ -35,7 +35,7 @@ with left:
     fig = px.bar(per_season, x="season", y="races", labels={"season": "Season", "races": "Races (count)"},
                  color_discrete_sequence=[ui.BLUE])
     ui.chart(fig, 340, "Races per season")
-    ui.caption("the calendar grew from 7 races in 1950 to 24 today, so a single race matters less now.")
+    ui.caption("the calendar grew from 7 races in 1950 to 23–24 in recent seasons, so a single race matters less now.")
 with right:
     fig = px.line(per_season, x="season", y="drivers", markers=True,
                   labels={"season": "Season", "drivers": "Drivers who started a race (count)"},

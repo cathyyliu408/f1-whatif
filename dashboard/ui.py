@@ -165,7 +165,7 @@ def chart(fig, height=420, title=None):
 
 
 def seasons(calls):
-    """All seasons in the database, from /pipeline's "seasons" (e.g. "1950-2025")."""
+    """All seasons in the database, from /pipeline's "seasons" (e.g. "1950-2026")."""
     first, last = calls(api_client.pipeline)["seasons"].split("-")
     return list(range(int(first), int(last) + 1))
 

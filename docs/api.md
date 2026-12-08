@@ -19,7 +19,7 @@ current data (`data_version`), and it is identical to a freshly computed one (te
 | Code | When | Body |
 |---|---|---|
 | 422 | A parameter has the wrong type or is out of range | `{"detail": [{"loc": ["query", "<field>"], "msg": "..."}]}`, naming the bad field |
-| 404 | The season or driver is not in our data | `{"detail": "Season 2099 not found. Available: 1950-2025."}` |
+| 404 | The season or driver is not in our data | `{"detail": "Season 2099 not found. Available: 1950-2026."}` |
 | 400 | Valid request, but outside the project's scope | `{"detail": "<plain-English explanation>"}` |
 | 503 | The database has not been built | `{"detail": "Database data/f1.sqlite not found. Run `make data` first."}` |
 
@@ -68,7 +68,7 @@ GET /schema
   {
     "table": "seasons",
     "description": "One row per season.",
-    "rows": 76,
+    "rows": 77,
     "columns": [
       {"name": "season", "type": "INTEGER", "meaning": "Year, e.g. 2021"},
       {"name": "approximate", "type": "INTEGER",
@@ -97,12 +97,12 @@ GET /pipeline
 ```json
 {
   "stages": ["acquire (Jolpica-F1 API, cached)", "clean", "store (SQLite)", "analyze", "API", "dashboard"],
-  "data_version": "cb29064754d8",
-  "built_at": "2026-12-03T20:33:45+00:00",
-  "seasons": "1950-2025",
-  "row_counts": {"seasons": 76, "races": 1149, "results": 25873, "sprint_results": 480,
-                 "statuses": 136, "race_flags": 7, "official_standings": 3106,
-                 "cleaning_log": 9, "mc_cache": 59, "meta": 3},
+  "data_version": "29085460b5a2",
+  "built_at": "2026-12-08T05:36:34+00:00",
+  "seasons": "1950-2026",
+  "row_counts": {"seasons": 77, "races": 1172, "results": 26379, "sprint_results": 612,
+                 "statuses": 136, "race_flags": 7, "official_standings": 3131,
+                 "cleaning_log": 9, "mc_cache": 60, "meta": 3},
   "cleaning_log": [
     {"step": "flatten + type", "table_name": "results", "rows_before": 25873, "rows_after": 25873,
      "note": "one row per driver per race; numbers cast from text"},
@@ -177,13 +177,13 @@ GET /data/summary
 ```
 ```json
 {
-  "seasons": 76, "first_season": 1950, "last_season": 2025,
-  "races": 1149, "results": 25873, "drivers": 817,
+  "seasons": 77, "first_season": 1950, "last_season": 2026,
+  "races": 1172, "results": 26379, "drivers": 820,
   "per_season": [
     ...
-    {"season": 2025, "races": 24, "drivers": 21, "results": 479,
-     "by_category": {"finished": 419, "other": 60},
-     "champion_id": "norris", "champion_name": "Lando Norris", "champion_points": 423.0, "champion_wins": 7}
+    {"season": 2026, "races": 23, "drivers": 25, "results": 506,
+     "by_category": {"finished": 408, "other": 98},
+     "champion_id": "antonelli", "champion_name": "Andrea Kimi Antonelli", "champion_points": 442.0, "champion_wins": 10}
   ]
 }
 ```
@@ -384,7 +384,7 @@ POST /analysis/rescore
 
 ## GET /analysis/flips
 
-**Analysis 1, every season at once.** Re-score all 76 seasons under one points system and report where
+**Analysis 1, every season at once.** Re-score all 77 seasons under one points system and report where
 the champion changes. Used for the dashboard's seasons × points-systems grid (one call per system).
 
 | Parameter | Type | Default | Meaning |
@@ -397,7 +397,7 @@ Response: `rules` (string), `quirks` (bool), `seasons_checked` (int), `flips_cou
 `champion_official`, `champion_new` (driver IDs), `champion_official_name`, `champion_new_name` (full names),
 `champion_changed`, `kendall_tau_top10`).
 
-Errors: 422 unknown `rules` name. Takes about 0.6 s (76 seasons).
+Errors: 422 unknown `rules` name. Takes about 0.7 s (77 seasons).
 
 ```
 GET /analysis/flips?rules=p2010
@@ -406,7 +406,7 @@ GET /analysis/flips?rules=p2010
 {
   "rules": "p2010",
   "quirks": true,
-  "seasons_checked": 76,
+  "seasons_checked": 77,
   "flips_count": 7,
   "flips_count_exact": 2,
   "seasons": [
@@ -450,7 +450,7 @@ driver_id → share of tables that driver won, `driver_names` object: driver_id 
 Built-in check: `delta=0` gives robustness 1.0 for every season.
 
 Errors: 400 `curve=true` without a season; 404 unknown season; 422 `delta` outside 0–0.5, `k` outside
-1–10000, a negative `seed`, or unknown `rules`. All 76 seasons at k=1000 take under 1 second.
+1–10000, a negative `seed`, or unknown `rules`. All 77 seasons at k=1000 take about 1 second.
 
 ```
 GET /analysis/robustness?season=2008&curve=true
