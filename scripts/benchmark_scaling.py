@@ -2,7 +2,7 @@
 
 Run it with `make benchmark` (takes about 2-3 minutes). It never changes data/f1.sqlite.
 
-How N is grown: N = the data we have (76 seasons, 25,873 race results). For 2N and 10N, a copy of the
+How N is grown: N = the data we have (77 seasons 1950–2026, 26,379 race results). For 2N and 10N, a copy of the
 database gets 1 or 9 extra copies of every season, renumbered so they don't clash (1950 -> 2050,
 2150, ...). Copied seasons are scored with modern rules, so their results differ from the originals;
 we only measure TIME, MEMORY and SIZE, not answers.
@@ -46,7 +46,7 @@ from f1whatif.analyses import montecarlo  # noqa: E402
 FACTORS = [1, 2, 10]
 SEASON_OFFSET = 100                 # copy k of season s becomes season s + 100 * k
 TABLES_WITH_SEASON = ["seasons", "races", "results", "sprint_results", "race_flags", "official_standings"]
-RAW_PAGES = 386                     # pages in data/raw/ for 1950-2025 (each is one request to Jolpica)
+RAW_PAGES = 395                     # pages in data/raw/ for 1950-2026 (each is one request to Jolpica)
 OUTPUT = ROOT / "docs" / "scalability_benchmark.md"
 
 # (label, how the dashboard uses it, route, params). Each is timed with saved answers switched off.
@@ -177,7 +177,7 @@ def report(results, simulations):
         f"{datetime.now(timezone.utc).date()}, {platform.system()} {platform.machine()}, "
         f"Python {platform.python_version()}. One run per cell; expect a few percent of noise.",
         "",
-        "**N** = our data (76 seasons, 25,873 results). **2N / 10N** = a copy of the database with every "
+        "**N** = our data (77 seasons, 26,379 results). **2N / 10N** = a copy of the database with every "
         "season duplicated 1 or 9 extra times. Routes are called through the API exactly as the dashboard "
         "calls them, with saved answers switched off (everything computed from scratch). Times are from a "
         "laptop; the free hosted API is about 20× slower (validation: 0.3 s locally, 6.5 s on Render).",

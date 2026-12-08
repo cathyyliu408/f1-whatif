@@ -35,7 +35,8 @@ def test_scaled_database_has_factor_times_the_data(bench, tmp_path):
             assert n3 == 3 * n1, table
         assert three.execute("SELECT COUNT(*) FROM mc_cache").fetchone()[0] == 0     # nothing saved
         assert three.execute("SELECT value FROM meta WHERE key = 'data_version'").fetchone()[0] == "benchmark-x3"
-        assert three.execute("SELECT MAX(season) FROM seasons").fetchone()[0] == 2225   # 2025 + 2 * 100
+        last = one.execute("SELECT MAX(season) FROM seasons").fetchone()[0]
+        assert three.execute("SELECT MAX(season) FROM seasons").fetchone()[0] == last + 2 * bench.SEASON_OFFSET
 
 
 def test_acquisition_estimate(bench):

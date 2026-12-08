@@ -1,6 +1,6 @@
 """Saved answers for the slow "every season" API routes.
 
-Three API answers re-score all 35 or 76 seasons each time:
+Three API answers re-score all 36 or 77 seasons each time:
   /validate                  (all seasons from 1991)
   /analysis/flips            (every season under one points system)
   /analysis/robustness       (every season, 1,000 random tables each)

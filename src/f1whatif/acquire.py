@@ -40,7 +40,7 @@ BASE_URL = "https://api.jolpi.ca/ergast/f1"
 RAW_DIR = Path(os.environ.get("RAW_DIR", "data/raw"))
 
 FIRST_SEASON = 1950
-LAST_SEASON = 2025          # latest COMPLETED season; a season still running would cache stale results
+LAST_SEASON = 2026          # latest COMPLETED season; a season still running would cache stale results
 FIRST_SPRINT_SEASON = 2021  # sprint races only exist from 2021
 
 PAGE_LIMIT = 100            # Jolpica's maximum rows per request
@@ -173,7 +173,7 @@ def download_statuses(session):
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Download raw F1 data from Jolpica-F1.")
     parser.add_argument("--start", type=int, default=FIRST_SEASON, help="first season (default 1950)")
-    parser.add_argument("--end", type=int, default=LAST_SEASON, help="last season (default 2025)")
+    parser.add_argument("--end", type=int, default=LAST_SEASON, help="last season (default 2026)")
     args = parser.parse_args(argv)
 
     print(f"Downloading seasons {args.start}-{args.end} into {RAW_DIR}/ (cached pages are skipped)")

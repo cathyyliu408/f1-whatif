@@ -101,7 +101,7 @@ def test_rescore_errors(conn):
 
 def test_get_flips(conn):
     body = client.get("/analysis/flips", params={"rules": "p2010"}).json()
-    assert body["seasons_checked"] == 76
+    assert body["seasons_checked"] == 77
     flipped = {r["season"] for r in body["seasons"] if r["champion_changed"]}
     assert 1994 in flipped and 1999 in flipped
     assert body["flips_count"] == len(flipped)
