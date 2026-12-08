@@ -23,6 +23,13 @@ def test_health():
     assert client.get("/health").json() == {"status": "ok"}
 
 
+def test_home_address_sends_visitors_to_the_docs():
+    #The sidebar links to the API's home address; it used to answer 404 "Not Found".
+    response = client.get("/", follow_redirects=False)
+    assert response.status_code == 307 and response.headers["location"] == "/docs"
+    assert client.get("/").status_code == 200                   #following it lands on the docs page
+
+
 def test_schema_lists_every_table_with_meanings():
     tables = {t["table"]: t for t in client.get("/schema").json()}
     assert {"results", "races", "official_standings", "cleaning_log"} <= set(tables)

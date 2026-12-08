@@ -32,6 +32,7 @@ route in the browser. Full reference with examples: [docs/api.md](docs/api.md).
 
 | Route | Returns |
 |---|---|
+| `GET /` | redirects to the interactive docs (`/docs`) |
 | `GET /health` | `{"status": "ok"}` |
 | `GET /schema` | every table and column with its type and meaning |
 | `GET /pipeline` | row counts per table + the cleaning log |
