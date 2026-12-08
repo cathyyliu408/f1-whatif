@@ -1,5 +1,5 @@
-# Packages for the hosted dashboard (Streamlit Community Cloud reads this file because it sits next
-# to dashboard/app.py). The dashboard only calls the API, so it needs none of the analysis packages.
+#Packages for the hosted dashboard (Streamlit Community Cloud reads this file because it sits next
+#to dashboard/app.py). The dashboard only calls the API, so it needs none of the analysis packages.
 streamlit
 plotly
 pandas

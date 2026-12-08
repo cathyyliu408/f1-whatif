@@ -28,24 +28,25 @@ from urllib.parse import urlencode
 import requests
 import streamlit as st
 
-LOCAL_API = "http://localhost:8000"
+LOCAL_API = "http://localhost:8000"     #where `make api` runs the API on your own computer
 
 
 def find_api_url():
+    """Where the API is: the API_URL environment variable, else Streamlit secrets, else localhost."""
     url = os.environ.get("API_URL")
     if not url:
         try:
             url = st.secrets.get("API_URL")
-        except Exception:          # no secrets file at all (normal on your own computer)
+        except Exception:          #no secrets file at all (normal on your own computer)
             url = None
-    return (url or LOCAL_API).rstrip("/")
+    return (url or LOCAL_API).rstrip("/")     #no trailing "/", so url + "/health" never has "//"
 
 
 API_URL = find_api_url()
-TIMEOUT = 120          # seconds; enough for the free hosted API to wake up (about a minute)
-CACHE_SECONDS = 3600
+TIMEOUT = 120          #seconds; enough for the free hosted API to wake up (about a minute)
+CACHE_SECONDS = 3600   #keep each answer for one hour
 
-_http = requests.Session()   # tests swap this for FastAPI's TestClient (no network needed)
+_http = requests.Session()   #tests swap this for FastAPI's TestClient (no network needed)
 
 
 class APIError(Exception):
@@ -59,33 +60,36 @@ class APIError(Exception):
 def url_for(path, params=None):
     """Full URL for a route. None values are left out; lists become repeated parameters
     (luck=mechanical&luck=collision); True/False become true/false."""
-    clean = []
+    clean = []                      #(name, value) pairs for the query string
     for key, value in (params or {}).items():
         values = value if isinstance(value, (list, tuple)) else [value]
         for v in values:
             if v is None:
                 continue
             clean.append((key, str(v).lower() if isinstance(v, bool) else v))
-    query = urlencode(clean)
+    query = urlencode(clean)        #e.g. "season=2008&rules=p2010" (special characters escaped)
     return f"{API_URL}{path}" + (f"?{query}" if query else "")
 
 
 def _send(method, url, body=None):
+    """Make one GET or POST request and return the JSON answer, or raise APIError with a clear message."""
     try:
         if method == "GET":
             response = _http.get(url, timeout=TIMEOUT)
         else:
             response = _http.post(url, json=body, timeout=TIMEOUT)
     except requests.RequestException:
+        #No answer at all (API not running, or the network failed): suggest how to fix it.
         hint = ("Start it in another terminal with `make api`, or set API_URL to where it runs."
                 if API_URL == LOCAL_API else "The hosted API may be down; try again in a minute.")
         raise APIError(f"Can't reach the API at {API_URL}. {hint}", url)
     if response.status_code >= 400:
+        #The API answered with an error: show its "detail" message (our APIs always send one).
         try:
             detail = response.json().get("detail", response.text)
         except ValueError:
             detail = response.text
-        if isinstance(detail, list):        # FastAPI's 422: a list of problems, one per field
+        if isinstance(detail, list):        #FastAPI's 422: a list of problems, one per field
             detail = "; ".join(f"{'.'.join(map(str, d.get('loc', [])[1:]))}: {d.get('msg')}" for d in detail)
         raise APIError(f"The API answered {response.status_code}: {detail}", url, response.status_code)
     return response.json()
@@ -99,18 +103,23 @@ def forget_if_incomplete(cached_function, complete):
 
 
 def get(path, params=None):
+    """GET a route; returns (data, url) so the page can show which URL it called."""
     url = url_for(path, params)
     return _send("GET", url), url
 
 
 def post(path, body):
+    """POST a JSON body to a route; returns (data, url)."""
     url = url_for(path)
     return _send("POST", url, body), url
 
 
-# ---------------------------------------------------------------------------
-# One function per route (cached)
-# ---------------------------------------------------------------------------
+#---------------------------------------------------------------------------
+#One function per route (cached)
+#@st.cache_data remembers each answer by the function's arguments: calling again with the same
+#arguments within CACHE_SECONDS returns the saved answer without a new request.
+#show_spinner=False: the pages show their own "loading" messages.
+#---------------------------------------------------------------------------
 def health():
     """Not cached: the sidebar should notice when the API stops."""
     return get("/health")
@@ -131,10 +140,11 @@ def results(season=None, driver=None, limit=1000, offset=0):
     return get("/data/results", {"season": season, "driver": driver, "limit": limit, "offset": offset})
 
 
-@st.cache_data(ttl=CACHE_SECONDS, show_spinner="Loading every race result (26 pages of 1,000 rows)...")
+@st.cache_data(ttl=CACHE_SECONDS, show_spinner="Loading every race result (27 pages of 1,000 rows)...")
 def all_results(season=None, driver=None):
     """Every matching row, following next_offset page by page. Returns (rows, urls)."""
     rows, urls, offset = [], [], 0
+    #Keep asking for the next page until the API says there is none (next_offset = None).
     while offset is not None:
         page, url = results(season, driver, 1000, offset)
         rows += page["rows"]
@@ -145,7 +155,7 @@ def all_results(season=None, driver=None):
 
 @st.cache_data(ttl=CACHE_SECONDS, show_spinner=False)
 def summary():
-    # response v3: per_season rows include champion_id / champion_name / champion_points / champion_wins
+    #response v3: per_season rows include champion_id / champion_name / champion_points / champion_wins
     return get("/data/summary")
 
 
@@ -171,6 +181,7 @@ def rescore(season, rules="official", quirks=True):
 
 @st.cache_data(ttl=CACHE_SECONDS, show_spinner=False)
 def rescore_custom(season, points, fastest_lap_bonus=0, fastest_lap_top=10, quirks=True):
+    """The user's own points table: sent as a JSON body with POST (too much for a URL)."""
     body = {"season": season, "quirks": quirks,
             "rules": {"points": list(points), "fastest_lap_bonus": fastest_lap_bonus,
                       "fastest_lap_top": fastest_lap_top}}
@@ -179,19 +190,21 @@ def rescore_custom(season, points, fastest_lap_bonus=0, fastest_lap_top=10, quir
 
 @st.cache_data(ttl=CACHE_SECONDS, show_spinner=False)
 def flips(rules="p2010", quirks=True):
-    # response v2: rows include champion_official_name / champion_new_name
+    #response v2: rows include champion_official_name / champion_new_name
     return get("/analysis/flips", {"rules": rules, "quirks": quirks})
 
 
 @st.cache_data(ttl=CACHE_SECONDS, show_spinner=False)
 def robustness(season=None, delta=0.2, k=1000, seed=42, curve=False, rules="official"):
-    # response v2: each season includes driver_names
+    #response v2: each season includes driver_names
     return get("/analysis/robustness", {"season": season, "delta": delta, "k": k, "seed": seed,
                                         "curve": curve or None, "rules": rules})
 
 
 @st.cache_data(ttl=CACHE_SECONDS, show_spinner=False)
 def montecarlo(season, rules="official", luck=("mechanical",), method="bootstrap", n=10000, seed=42):
+    #luck is a tuple (not a list) because cached functions need arguments that can be hashed.
+    #No box ticked = an empty tuple, sent as luck=none (nothing is re-rolled).
     return get("/analysis/montecarlo", {"season": season, "rules": rules, "luck": list(luck) or ["none"],
                                         "method": method, "n": n, "seed": seed})
 

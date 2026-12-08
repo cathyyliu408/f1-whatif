@@ -7,7 +7,7 @@ thing independently, so a bug here cannot hide a scoring error.
 from f1whatif import db, scoring
 from f1whatif.rules import official_rules
 
-FIRST_EXACT_SEASON = 1991
+FIRST_EXACT_SEASON = 1991      #before 1991, dropped scores and shared drives make our scoring approximate
 
 
 def compare_season(conn, season):
@@ -17,12 +17,14 @@ def compare_season(conn, season):
     compared for the drivers Jolpica ranks (it leaves most 0-point drivers,
     and Schumacher 1997, unranked).
     """
+    #Our standings with the real rules, and the official ones from Jolpica, both indexed by driver_id.
     results, sprints = scoring.load_season(conn, season)
     ours = scoring.score_season(results, official_rules(season), sprints).set_index("driver_id")
     official = db.read_table(
         conn, "SELECT driver_id, position, points FROM official_standings WHERE season = ?", (season,)
     ).set_index("driver_id")
 
+    #Check 1: every driver's points (allowing 0.01 for decimal rounding).
     differences = []
     for driver_id, row in official.iterrows():
         our_points = float(ours["points"].get(driver_id, 0.0))
@@ -30,6 +32,7 @@ def compare_season(conn, season):
             differences.append({"driver_id": driver_id, "problem": "points",
                                 "official": float(row["points"]), "ours": our_points})
 
+    #Check 2: the order. Put the officially ranked drivers in OUR order and compare place by place.
     ranked = official.dropna(subset=["position"]).sort_values("position").index.tolist()
     our_order = sorted(ranked, key=lambda d: ours.loc[d, "position"])
     for rank, (want, got) in enumerate(zip(ranked, our_order), start=1):
@@ -38,6 +41,7 @@ def compare_season(conn, season):
                                 "official": f"P{rank}", "ours": f"{got} is P{rank} in our table"})
 
     official_champion = ranked[0] if ranked else None
+    #"match" is True only when both checks found no difference.
     return {
         "season": season,
         "match": not differences,

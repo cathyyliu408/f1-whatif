@@ -1,6 +1,6 @@
 """Scalability benchmark: what happens to our pipeline when the data grows to 2N and 10N?
 
-Run it with `make benchmark` (takes about 2-3 minutes). It never changes data/f1.sqlite.
+Run it with `make benchmark` (takes a few minutes). It never changes data/f1.sqlite.
 
 How N is grown: N = the data we have (77 seasons 1950–2026, 26,379 race results). For 2N and 10N, a copy of the
 database gets 1 or 9 extra copies of every season, renumbered so they don't clash (1950 -> 2050,
@@ -33,23 +33,23 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT / "src"), str(ROOT)]          # so this works without `make` too
+sys.path[:0] = [str(ROOT / "src"), str(ROOT)]          #so this works without `make` too
 warnings.filterwarnings("ignore")
 
-from fastapi.testclient import TestClient  # noqa: E402
+from fastapi.testclient import TestClient  #noqa: E402
 
-from api.main import app  # noqa: E402
-from f1whatif import db, saved  # noqa: E402
-from f1whatif.acquire import MIN_DELAY, SAFE_PER_HOUR  # noqa: E402
-from f1whatif.analyses import montecarlo  # noqa: E402
+from api.main import app  #noqa: E402
+from f1whatif import db, saved  #noqa: E402
+from f1whatif.acquire import MIN_DELAY, SAFE_PER_HOUR  #noqa: E402
+from f1whatif.analyses import montecarlo  #noqa: E402
 
-FACTORS = [1, 2, 10]
-SEASON_OFFSET = 100                 # copy k of season s becomes season s + 100 * k
+FACTORS = [1, 2, 10]                #N, 2N and 10N
+SEASON_OFFSET = 100                 #copy k of season s becomes season s + 100 * k
 TABLES_WITH_SEASON = ["seasons", "races", "results", "sprint_results", "race_flags", "official_standings"]
-RAW_PAGES = 395                     # pages in data/raw/ for 1950-2026 (each is one request to Jolpica)
+RAW_PAGES = 395                     #pages in data/raw/ for 1950-2026 (each is one request to Jolpica)
 OUTPUT = ROOT / "docs" / "scalability_benchmark.md"
 
-# (label, how the dashboard uses it, route, params). Each is timed with saved answers switched off.
+#(label, how the dashboard uses it, route, params). Each is timed with saved answers switched off.
 ROUTES = [
     ("One page of results (1,000 rows)", "Data explorer", "/data/results", {"limit": 1000}),
     ("Every result, page by page", "old Overview (before /data/summary)", "ALL_PAGES", {}),
@@ -68,15 +68,16 @@ def build_scaled_database(source, target, factor):
     conn = sqlite3.connect(target)
     for k in range(1, factor):
         for table in TABLES_WITH_SEASON:
+            #Copy every row with the season number shifted, e.g. 2008 -> 2108 for the first copy.
             columns = [row[1] for row in conn.execute(f"PRAGMA table_info({table})")]
             select = ", ".join(f"season + {SEASON_OFFSET * k}" if c == "season" else c for c in columns)
             conn.execute(f"INSERT INTO {table} ({', '.join(columns)}) SELECT {select} FROM {table} "
-                         f"WHERE season < {1950 + SEASON_OFFSET}")          # copy the originals only
-    # A new data version: saved answers from the real database are not used (worst case).
+                         f"WHERE season < {1950 + SEASON_OFFSET}")          #copy the originals only
+    #A new data version: saved answers from the real database are not used (worst case).
     conn.execute("DELETE FROM mc_cache")
     conn.execute("UPDATE meta SET value = ? WHERE key = 'data_version'", (f"benchmark-x{factor}",))
     conn.commit()
-    conn.execute("VACUUM")
+    conn.execute("VACUUM")             #compact the file so its size is measured fairly
     conn.close()
 
 
@@ -86,6 +87,7 @@ def call(client, route, params):
         response = client.get(route, params=params)
         assert response.status_code == 200, (route, response.status_code, response.text[:200])
         return 1
+    #Follow next_offset until the last page, counting the requests.
     offset, requests = 0, 0
     while offset is not None:
         page = client.get("/data/results", params={"limit": 1000, "offset": offset}).json()
@@ -95,14 +97,14 @@ def call(client, route, params):
 
 def measure(client, route, params):
     """(seconds, peak MB, requests). Timing and memory are separate runs: tracemalloc slows code down."""
-    saved._memory.clear()
+    saved._memory.clear()                 #forget remembered answers: measure a fresh computation
     start = time.perf_counter()
     requests = call(client, route, params)
     seconds = time.perf_counter() - start
     saved._memory.clear()
-    tracemalloc.start()
+    tracemalloc.start()                   #Python's memory tracker
     call(client, route, params)
-    peak = tracemalloc.get_traced_memory()[1] / 1e6
+    peak = tracemalloc.get_traced_memory()[1] / 1e6       #highest memory use during the call, in MB
     tracemalloc.stop()
     saved._memory.clear()
     return seconds, peak, requests
@@ -114,17 +116,17 @@ def acquisition_hours(pages):
 
 
 def run():
-    source = db.db_path()                 # the real database: read once, never written
+    source = db.db_path()                 #the real database: read once, never written
     workdir = Path(tempfile.mkdtemp(prefix="f1-benchmark-"))
-    client = TestClient(app)
-    results = {}          # factor -> dict
+    client = TestClient(app)              #calls the API in-process, without a server or network
+    results = {}          #factor -> dict
     try:
         for factor in FACTORS:
             path = workdir / f"f1_x{factor}.sqlite"
             print(f"\nBuilding {factor}N database ...", flush=True)
             build_scaled_database(source, path, factor)
-            os.environ["DB_PATH"] = str(path)
-            for _, _, route, params in ROUTES:     # warm-up: first calls include one-off start-up costs
+            os.environ["DB_PATH"] = str(path)          #point the API at the scaled copy
+            for _, _, route, params in ROUTES:     #warm-up: first calls include one-off start-up costs
                 if route != "ALL_PAGES":
                     client.get(route, params={**params, "limit": 1} if route == "/data/results" else params)
             conn = sqlite3.connect(path)
@@ -133,12 +135,13 @@ def run():
             validated = conn.execute("SELECT COUNT(*) FROM seasons WHERE season >= 1991").fetchone()[0]
             info = {"rows": rows, "seasons": seasons, "validated": validated, "mb": path.stat().st_size / 1e6,
                     "routes": {}}
+            #Time every route on this copy.
             for label, _, route, params in ROUTES:
                 seconds, peak, requests = measure(client, route, params)
                 info["routes"][label] = (seconds, peak, requests)
                 print(f"  {label:45} {seconds:7.2f} s  {peak:7.1f} MB  {requests} request(s)", flush=True)
 
-            # The same flips call with a saved answer (what `make precompute` does).
+            #The same flips call with a saved answer (what `make precompute` does).
             params = {"rules_name": "p2010", "quirks": True}
             saved.save(conn, "flips", params, saved.flips_report(conn, **params))
             saved._memory.clear()
@@ -148,7 +151,7 @@ def run():
             conn.close()
             results[factor] = info
 
-        # The other N: more simulations for one season (in-process; the API allows up to 20,000).
+        #The other N: more simulations for one season (in-process; the API allows up to 20,000).
         conn = sqlite3.connect(source)
         simulations = {}
         for n in (10_000, 20_000, 100_000):
@@ -163,12 +166,14 @@ def run():
             print(f"  Monte Carlo 2008, n={n:>7,}: {seconds:.2f} s, {peak:.0f} MB", flush=True)
         conn.close()
     finally:
+        #Always clean up: back to the real database, and delete the temporary copies.
         os.environ.pop("DB_PATH", None)
         shutil.rmtree(workdir, ignore_errors=True)
     return results, simulations
 
 
 def report(results, simulations):
+    """Write the measurements as Markdown tables plus a plain-English reading of them."""
     f = FACTORS
     lines = [
         "# Scalability benchmark",

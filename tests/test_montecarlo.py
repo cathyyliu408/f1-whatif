@@ -31,9 +31,9 @@ def driver(result, driver_id):
     return next(d for d in result["drivers"] if d["driver_id"] == driver_id)
 
 
-# ---------------------------------------------------------------------------
-# A tiny made-up season, small enough to check by hand
-# ---------------------------------------------------------------------------
+#---------------------------------------------------------------------------
+#A tiny made-up season, small enough to check by hand
+#---------------------------------------------------------------------------
 @pytest.fixture
 def tiny(tmp_path):
     """4 races, 1991-2002 points (10, 6, 4, 3, 2, 1).
@@ -64,8 +64,8 @@ def test_insert_and_shift_by_hand(tiny):
     sim = mc.Simulation(tiny, 2000, rules.PRESETS["p1991_2002"])
     points, champs = sim.run(n=50, seed=0)
     got = dict(zip(sim.drivers, points[0]))
-    assert got == {"d": 40, "a": 24, "b": 16, "c": 12}      # actual season: D 30, A 28, B 18, C 13
-    assert (points == points[0]).all()                       # every draw is 1st, so every simulation is the same
+    assert got == {"d": 40, "a": 24, "b": 16, "c": 12}      #actual season: D 30, A 28, B 18, C 13
+    assert (points == points[0]).all()                       #every draw is 1st, so every simulation is the same
     assert {sim.drivers[c] for c in champs} == {"d"}
 
 
@@ -73,14 +73,14 @@ def test_teammate_used_when_fewer_than_3_finishes(conn):
     results, _ = scoring.load_season(conn, 2008)
     own, used = mc.finish_pool(results, "hamilton", "mclaren", 1)
     assert not used and len(own) == (results[(results.driver_id == "hamilton")].classified == 1).sum()
-    results = results[~((results.driver_id == "hamilton") & (results["round"] > 2))]   # keep only 2 races
+    results = results[~((results.driver_id == "hamilton") & (results["round"] > 2))]   #keep only 2 races
     pool, used = mc.finish_pool(results, "hamilton", "mclaren", 1)
     assert used and len(pool) > 2
 
 
-# ---------------------------------------------------------------------------
-# Checks on the real data
-# ---------------------------------------------------------------------------
+#---------------------------------------------------------------------------
+#Checks on the real data
+#---------------------------------------------------------------------------
 def test_no_bad_luck_matches_score_season(conn):
     """With nothing re-rolled, every simulation must equal score_season() exactly (all presets)."""
     for season in seasons_from_1991(conn):
@@ -91,7 +91,7 @@ def test_no_bad_luck_matches_score_season(conn):
             results, sprints = scoring.load_season(conn, season)
             slow = scoring.score_season(results, r, sprints)
             assert np.allclose(points[0], slow.set_index("driver_id").loc[sim.drivers, "points"]), (season, name)
-            slow = slow[~slow["driver_id"].isin(sim.excluded)]      # Schumacher 1997 cannot be champion
+            slow = slow[~slow["driver_id"].isin(sim.excluded)]      #Schumacher 1997 cannot be champion
             assert sim.drivers[champs[0]] == slow.iloc[0]["driver_id"], (season, name)
 
 
@@ -108,7 +108,7 @@ def test_five_seeds_agree_within_the_ci(conn):
         rows = [driver(r, d) for r in runs]
         for a in rows:
             for b in rows:
-                assert a["ci_low"] <= b["ci_high"] and b["ci_low"] <= a["ci_high"], d   # intervals overlap
+                assert a["ci_low"] <= b["ci_high"] and b["ci_low"] <= a["ci_high"], d   #intervals overlap
 
 
 def test_convergence_moves_less_than_one_point(conn):
@@ -146,33 +146,33 @@ def test_before_1991_is_out_of_scope(conn):
         mc.simulate(conn, 1990)
 
 
-# ---------------------------------------------------------------------------
-# Cache
-# ---------------------------------------------------------------------------
+#---------------------------------------------------------------------------
+#Cache
+#---------------------------------------------------------------------------
 def test_cache_is_used_and_goes_stale(conn, tmp_path):
     copy = tmp_path / "copy.sqlite"
-    shutil.copy(db.db_path(), copy)                 # never touch the real database in tests
+    shutil.copy(db.db_path(), copy)                 #never touch the real database in tests
     c = sqlite3.connect(copy)
     mc.precompute(copy, seasons=[2008])
     hit = mc.simulate_cached(c, 2008)
     assert hit["from_cache"] is True
     assert hit == mc.simulate(c, 2008) | {"from_cache": True}
-    assert mc.simulate_cached(c, 2008, n=500)["from_cache"] is False          # not precomputed
-    c.execute("UPDATE meta SET value = 'new-data' WHERE key = 'data_version'")  # data rebuilt -> stale
+    assert mc.simulate_cached(c, 2008, n=500)["from_cache"] is False          #not precomputed
+    c.execute("UPDATE meta SET value = 'new-data' WHERE key = 'data_version'")  #data rebuilt -> stale
     assert mc.simulate_cached(c, 2008)["from_cache"] is False
     c.close()
 
 
-# ---------------------------------------------------------------------------
-# API routes
-# ---------------------------------------------------------------------------
+#---------------------------------------------------------------------------
+#API routes
+#---------------------------------------------------------------------------
 def test_api_montecarlo(conn):
     body = client.get("/analysis/montecarlo", params={"season": 2008, "n": 1000}).json()
     assert body["champion_official"] == "hamilton" and body["luck"] == ["mechanical"]
     assert body["drivers"][0]["driver_id"] == "massa"
     edges = body["histogram"]["bin_edges"]
     assert all(len(c) == len(edges) - 1 for c in body["histogram"]["counts"].values())
-    assert edges[0] <= 98 <= edges[-1]               # Hamilton's real 98 points are on the chart
+    assert edges[0] <= 98 <= edges[-1]               #Hamilton's real 98 points are on the chart
 
 
 def test_api_luck_options(conn):

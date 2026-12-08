@@ -3,52 +3,57 @@ the "API calls used" expander, chart captions and colours."""
 
 import html
 
-import plotly.graph_objects as go
 import streamlit as st
 
 import api_client
 
-# Okabe-Ito palette: distinguishable with the common kinds of colour blindness.
+#Okabe-Ito palette: distinguishable with the common kinds of colour blindness.
 BLUE, ORANGE, GREEN, PINK, SKY, VERMILION, YELLOW, GREY = (
     "#0072B2", "#E69F00", "#009E73", "#CC79A7", "#56B4E9", "#D55E00", "#F0E442", "#999999")
-PALETTE = [BLUE, ORANGE, GREEN, PINK, SKY, VERMILION, YELLOW, GREY]
+PALETTE = [BLUE, ORANGE, GREEN, PINK, SKY, VERMILION, YELLOW, GREY]    #order Plotly uses for lines/bars
+#The same colour for each way a race can end, on every chart.
 CATEGORY_COLORS = {"finished": GREEN, "mechanical": VERMILION, "collision": ORANGE,
                    "driver_error": PINK, "other": GREY}
 CATEGORY_ORDER = ["finished", "mechanical", "collision", "driver_error", "other"]
-CHAMPION_MARK = " ★ real champion"
+CHAMPION_MARK = " ★ real champion"     #added to the real champion's name, so it never relies on colour alone
 
-FIRST_EXACT_SEASON = 1991     # from 1991 on, our scoring reproduces the official standings exactly
+FIRST_EXACT_SEASON = 1991     #from 1991 on, our scoring reproduces the official standings exactly
 
 
 class Calls:
     """Collects the API URLs a page uses, then lists them in an expander at the bottom."""
 
     def __init__(self):
-        self.urls = []
+        self.urls = []          #every URL this page has called so far
 
+    #__call__ lets a Calls object be used like a function: calls(api_client.rules) runs api_client.rules().
     def __call__(self, fn, *args, **kwargs):
         """Call an api_client function; on an error show it and stop the page."""
         try:
             data, url = fn(*args, **kwargs)
         except api_client.APIError as error:
             self.urls.append(error.url)
-            st.error(f"**Red flag:** {error.message}", icon="🚩")          # race-control style message
+            st.error(f"**Red flag:** {error.message}", icon="🚩")          #race-control style message
             self.show()
-            st.stop()
-        self.urls += url if isinstance(url, list) else [url]
+            st.stop()           #stop drawing this page here (the rest would need the missing data)
+        self.urls += url if isinstance(url, list) else [url]     #all_results returns a list of URLs
         return data
 
     def show(self):
+        """The "API calls used on this page" box (every page calls this last)."""
         with st.expander(f"API calls used on this page ({len(self.urls)})"):
             st.caption("Every number on this page comes from these requests to our API. "
                        "Paste one into a browser to see the raw JSON.")
+            #A long list is shortened: the first 3 and last 2 URLs, with a count of the rest.
             shown = self.urls if len(self.urls) <= 6 else self.urls[:3] + [f"... {len(self.urls) - 5} more ..."] + self.urls[-2:]
             st.code("\n".join(shown), language=None, wrap_lines=True)
 
 
-# Racing-inspired page decoration (our own design). Colours match .streamlit/config.toml.
+#Racing-inspired page decoration (our own design). Colours match .streamlit/config.toml.
 RACE_RED, ASPHALT, CARBON_LINE, LIGHT = "#E8112D", "#0E0E11", "#2C2C35", "#F1F1F3"
 
+#CSS (the web's styling language) for our decorations. It is an f-string, so {RACE_RED} etc. are filled in
+#with the colours above, and a real CSS brace is written twice ({{ and }}).
 STYLE = f"""
 <style>
 .chequer {{ height: 10px; border-radius: 2px; margin: 0 0 0.9rem 0;
@@ -103,6 +108,7 @@ def style():
 
 def header(title, intro, kicker=None):
     """Page title with a chequered strip and a short race-style label above it."""
+    #st.html places our own HTML on the page; the CSS classes "chequer" and "kicker" are defined in STYLE.
     st.html('<div class="chequer"></div>' + (f'<div class="kicker">{kicker}</div>' if kicker else ""))
     st.title(title)
     st.markdown(intro)
@@ -116,6 +122,7 @@ def champions_wall(seasons):
         if not row.get("champion_name"):
             continue
         wins = row.get("champion_wins") or 0
+        #html.escape makes a name safe to put inside HTML (e.g. a "<" in a name is shown, not obeyed).
         cards.append(f'<div class="card" title="{html.escape(row["champion_name"])}, {row["season"]}">'
                      f'<div class="year">{row["season"]}</div>'
                      f'<div class="name">{html.escape(row["champion_name"])}</div>'
@@ -129,9 +136,10 @@ def champions_wall(seasons):
 def podium(top):
     """The three most likely champions on a podium. `top` = up to 3 (label, probability) pairs, most likely
     first; drawn in podium order P2, P1, P3. Labels and percentages are text, so nothing relies on colour."""
-    steps = {1: "p1", 2: "p2", 3: "p3"}
+    steps = {1: "p1", 2: "p2", 3: "p3"}         #CSS class per place (sets the block's height)
     places = [(place, label, p) for place, (label, p) in enumerate(top[:3], start=1)]
-    order = [x for place in (2, 1, 3) for x in places if x[0] == place]
+    order = [x for place in (2, 1, 3) for x in places if x[0] == place]      #left to right: P2, P1, P3
+    #aria-label: screen readers read out the podium in place order (P1, P2, P3).
     st.html('<div class="podium" role="img" aria-label="Podium: '
             + "; ".join(f"P{pl} {html.escape(lb)} {p:.1%}" for pl, lb, p in places) + '">'
             + "".join(f'<div class="step {steps[pl]}"><div class="who">{html.escape(lb)}</div>'
@@ -156,12 +164,13 @@ def chart(fig, height=420, title=None):
     so it never collides with the legend."""
     if title:
         st.markdown(f"**{title}**")
+    #Same look for every chart: our colours, a legend above the plot, the theme's font, dark grid lines.
     fig.update_layout(height=height, colorway=PALETTE, margin=dict(l=10, r=10, t=40, b=10),
                       legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0),
                       font=dict(family="Titillium Web, Arial, sans-serif", size=13))
     fig.update_xaxes(gridcolor=CARBON_LINE, zerolinecolor=CARBON_LINE)
     fig.update_yaxes(gridcolor=CARBON_LINE, zerolinecolor=CARBON_LINE)
-    st.plotly_chart(fig, width="stretch")
+    st.plotly_chart(fig, width="stretch")       #full width of its column
 
 
 def seasons(calls):
@@ -171,6 +180,8 @@ def seasons(calls):
 
 
 def season_select(options, default, key, label="Season"):
+    """A season dropdown starting at `default` (or the latest season if default is not offered).
+    `key` gives the widget a fixed name, so Streamlit keeps the choice when the page reruns."""
     return st.selectbox(label, options, index=options.index(default) if default in options else len(options) - 1,
                         key=key)
 
@@ -182,6 +193,7 @@ def name_with_mark(name, is_champion):
 
 def driver_colors(labels):
     """Colours for driver lines: the real champion (label ending in ★ real champion) is always orange."""
+    #Everyone else takes the next palette colour; "* 3" repeats the list so it never runs out.
     others = iter([c for c in PALETTE if c != ORANGE] * 3)
     return {label: ORANGE if label.endswith(CHAMPION_MARK) else next(others) for label in labels}
 
@@ -189,8 +201,9 @@ def driver_colors(labels):
 def finish_line(fig, last_x, rows=12, cols=3):
     """Decoration only: a chequered strip just after the last race, like a finish line.
     It sits beside the data (never on top of it) and encodes nothing."""
-    left, width = last_x + 0.35, 0.6                # in x units (rounds), right of the last points
+    left, width = last_x + 0.35, 0.6                #in x units (rounds), right of the last points
     square = width / cols
+    #A grid of rectangles; (row + col) even -> light, odd -> dark, which makes the chequer pattern.
     for row in range(rows):
         for col in range(cols):
             fig.add_shape(type="rect", xref="x", yref="paper", layer="below", line_width=0,
@@ -198,36 +211,31 @@ def finish_line(fig, last_x, rows=12, cols=3):
                           y0=row / rows, y1=(row + 1) / rows,
                           fillcolor=LIGHT if (row + col) % 2 == 0 else ASPHALT)
     fig.add_shape(type="rect", xref="x", yref="paper", layer="below", line=dict(color=LIGHT, width=1),
-                  x0=left, x1=left + width, y0=0, y1=1)          # outline, so the dark squares show
+                  x0=left, x1=left + width, y0=0, y1=1)          #outline, so the dark squares show
     fig.add_annotation(x=left + width / 2, y=1.0, xref="x", yref="paper", yanchor="bottom",
                        text="🏁 Finish", showarrow=False, font=dict(size=12))
-    fig.update_xaxes(range=[0.5, left + width + 0.2])
+    fig.update_xaxes(range=[0.5, left + width + 0.2])        #widen the x axis so the strip fits
 
 
 def gap_to_leader(points):
     """Timing-tower style gaps: 'Leader' for the first driver, then '+3 pts', '+12.5 pts', ...
     `points` must be in finishing order (leader first)."""
     points = list(points)
-    gaps = [points[0] - p for p in points]
+    gaps = [points[0] - p for p in points]          #points behind the leader
     return ["Leader" if i == 0 else f"+{g:g} pt" + ("" if g == 1 else "s") for i, g in enumerate(gaps)]
 
 
 def with_alpha(hex_color, alpha):
     """'#0072B2', 0.15 -> 'rgba(0, 114, 178, 0.15)' (a see-through version of a palette colour)."""
+    #"#0072B2" -> red "00", green "72", blue "B2", each read as a base-16 number.
     r, g, b = (int(hex_color[i:i + 2], 16) for i in (1, 3, 5))
     return f"rgba({r}, {g}, {b}, {alpha})"
 
 
 def percent_axis(fig, axis="y", title=None):
+    """Show a 0-1 axis as 0%-100% (with a little room above 100%)."""
     update = dict(tickformat=".0%", range=[0, 1.05])
     if title:
         update["title"] = title
+    #Pick the right method for the axis, then call it with the settings.
     (fig.update_yaxes if axis == "y" else fig.update_xaxes)(**update)
-
-
-def empty_figure(message):
-    fig = go.Figure()
-    fig.add_annotation(text=message, showarrow=False, x=0.5, y=0.5, xref="paper", yref="paper")
-    fig.update_xaxes(visible=False)
-    fig.update_yaxes(visible=False)
-    return fig

@@ -51,15 +51,15 @@ def test_saved_answer_equals_computed_answer(conn, analysis, params):
 def test_answer_after_data_change_is_computed_not_old(copy):
     params = {"rules_name": "p2010", "quirks": True}
     copy.execute("UPDATE meta SET value = 'rebuilt' WHERE key = 'data_version'")
-    assert saved.load(copy, "flips", params) is None                     # old answer is ignored
+    assert saved.load(copy, "flips", params) is None                     #old answer is ignored
     assert saved.answer(copy, "flips", **params) == fresh(copy, "flips", params)
 
 
 def test_answer_is_remembered_and_never_written(copy):
-    params = {"rules_name": "official", "delta": 0.2, "k": 50, "seed": 1, "quirks": True}   # not saved
+    params = {"rules_name": "official", "delta": 0.2, "k": 50, "seed": 1, "quirks": True}   #not saved
     rows_before = copy.execute("SELECT COUNT(*) FROM mc_cache").fetchone()[0]
     first = saved.answer(copy, "robustness", **params)
-    assert saved.answer(copy, "robustness", **params) is first           # second time: from memory
+    assert saved.answer(copy, "robustness", **params) is first           #second time: from memory
     assert copy.execute("SELECT COUNT(*) FROM mc_cache").fetchone()[0] == rows_before
 
 

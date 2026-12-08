@@ -33,46 +33,46 @@ from pathlib import Path
 
 import requests
 
-# ---------------------------------------------------------------------------
-# Settings
-# ---------------------------------------------------------------------------
+#---------------------------------------------------------------------------
+#Settings
+#---------------------------------------------------------------------------
 BASE_URL = "https://api.jolpi.ca/ergast/f1"
 RAW_DIR = Path(os.environ.get("RAW_DIR", "data/raw"))
 
 FIRST_SEASON = 1950
-LAST_SEASON = 2026          # latest COMPLETED season; a season still running would cache stale results
-FIRST_SPRINT_SEASON = 2021  # sprint races only exist from 2021
+LAST_SEASON = 2026          #latest COMPLETED season; a season still running would cache stale results
+FIRST_SPRINT_SEASON = 2021  #sprint races only exist from 2021
 
-PAGE_LIMIT = 100            # Jolpica's maximum rows per request
-MIN_DELAY = 0.25            # seconds between requests -> at most 4 per second
-SAFE_PER_HOUR = 450         # stay under the 500/hour limit with some margin
-MAX_RETRIES = 6             # give up after this many failed attempts at one page
-TIMEOUT = 30                # seconds to wait for a response before giving up
+PAGE_LIMIT = 100            #Jolpica's maximum rows per request
+MIN_DELAY = 0.25            #seconds between requests -> at most 4 per second
+SAFE_PER_HOUR = 450         #stay under the 500/hour limit with some margin
+MAX_RETRIES = 6             #give up after this many failed attempts at one page
+TIMEOUT = 30                #seconds to wait for a response before giving up
 
-# The time of every request made in the last hour, oldest first.
-# Used by wait_for_rate_limit() to enforce the per-hour limit.
+#The time of every request made in the last hour, oldest first.
+#Used by wait_for_rate_limit() to enforce the per-hour limit.
 _recent_requests = deque()
-_request_count = 0  # total requests made by this run, for the progress message
+_request_count = 0  #total requests made by this run, for the progress message
 
 
-# ---------------------------------------------------------------------------
-# Rate limiting and HTTP
-# ---------------------------------------------------------------------------
+#---------------------------------------------------------------------------
+#Rate limiting and HTTP
+#---------------------------------------------------------------------------
 def wait_for_rate_limit():
     """Sleep just long enough to respect both rate limits, then record this request."""
     now = time.monotonic()
 
-    # Forget requests older than one hour; they no longer count toward the limit.
+    #Forget requests older than one hour; they no longer count toward the limit.
     while _recent_requests and now - _recent_requests[0] >= 3600:
         _recent_requests.popleft()
 
-    # Hourly limit: if the hour is "full", wait until the oldest request is an hour old.
+    #Hourly limit: if the hour is "full", wait until the oldest request is an hour old.
     if len(_recent_requests) >= SAFE_PER_HOUR:
         wait = 3600 - (now - _recent_requests[0])
         print(f"  hourly limit reached, pausing {wait / 60:.1f} min ...")
         time.sleep(wait)
 
-    # Burst limit: keep at least MIN_DELAY between consecutive requests.
+    #Burst limit: keep at least MIN_DELAY between consecutive requests.
     if _recent_requests:
         since_last = time.monotonic() - _recent_requests[-1]
         if since_last < MIN_DELAY:
@@ -91,30 +91,30 @@ def get_json(url, params, session):
         try:
             response = session.get(url, params=params, timeout=TIMEOUT)
         except requests.RequestException as error:
-            # Network problem (no internet, timeout...): treat like a server error.
+            #Network problem (no internet, timeout...): treat like a server error.
             problem = f"network error: {error}"
         else:
             if response.status_code == 200:
                 return response.json()
             if response.status_code != 429 and response.status_code < 500:
-                # 4xx other than 429 means our request is wrong; retrying will not help.
+                #4xx other than 429 means our request is wrong; retrying will not help.
                 response.raise_for_status()
             problem = f"HTTP {response.status_code}"
-            # If the server says how long to wait (Retry-After header), wait at least that long.
+            #If the server says how long to wait (Retry-After header), wait at least that long.
             retry_after = response.headers.get("Retry-After", "")
             if retry_after.isdigit():
                 wait = max(wait, float(retry_after))
 
         print(f"  {problem} on attempt {attempt}/{MAX_RETRIES}; retrying in {wait:.0f} s")
         time.sleep(wait)
-        wait *= 2  # exponential backoff: 1, 2, 4, 8, ... seconds
+        wait *= 2  #exponential backoff: 1, 2, 4, 8, ... seconds
 
     raise RuntimeError(f"Giving up on {url} {params} after {MAX_RETRIES} attempts")
 
 
-# ---------------------------------------------------------------------------
-# Paging and caching
-# ---------------------------------------------------------------------------
+#---------------------------------------------------------------------------
+#Paging and caching
+#---------------------------------------------------------------------------
 def fetch_page(url, offset, cache_path, session):
     """Return one page of results, from the cache if we already have it."""
     if cache_path.exists():
@@ -122,8 +122,8 @@ def fetch_page(url, offset, cache_path, session):
 
     data = get_json(url, {"limit": PAGE_LIMIT, "offset": offset}, session)
 
-    # Write to a temporary file first, then rename. If the program is killed
-    # mid-write, we never leave a half-written file that looks like a valid cache.
+    #Write to a temporary file first, then rename. If the program is killed
+    #mid-write, we never leave a half-written file that looks like a valid cache.
     cache_path.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = cache_path.with_suffix(".tmp")
     tmp_path.write_text(json.dumps(data))
@@ -142,8 +142,10 @@ def fetch_all_pages(path, cache_dir, name, session):
     offset = 0
     pages = 0
     while True:
+        #One page per loop; the file name includes the offset so every page has its own cache file.
         data = fetch_page(url, offset, cache_dir / f"{name}_{offset}.json", session)
         pages += 1
+        #"total" = how many rows the endpoint has in all, so we know when to stop asking.
         total = int(data["MRData"]["total"])
         offset += PAGE_LIMIT
         if offset >= total:
@@ -152,7 +154,7 @@ def fetch_all_pages(path, cache_dir, name, session):
 
 def download_season(season, session):
     """Download results, standings and (2021+) sprints for one season."""
-    season_dir = RAW_DIR / str(season)
+    season_dir = RAW_DIR / str(season)            #e.g. data/raw/2008/
     endpoints = ["results", "driverStandings"]
     if season >= FIRST_SPRINT_SEASON:
         endpoints.append("sprint")
@@ -167,15 +169,16 @@ def download_statuses(session):
     print(f"  status: {pages} page(s)")
 
 
-# ---------------------------------------------------------------------------
-# Command line entry point
-# ---------------------------------------------------------------------------
+#---------------------------------------------------------------------------
+#Command line entry point
+#---------------------------------------------------------------------------
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Download raw F1 data from Jolpica-F1.")
     parser.add_argument("--start", type=int, default=FIRST_SEASON, help="first season (default 1950)")
     parser.add_argument("--end", type=int, default=LAST_SEASON, help="last season (default 2026)")
     args = parser.parse_args(argv)
 
+    #One shared Session re-uses the same connection for every request (faster, kinder to the server).
     print(f"Downloading seasons {args.start}-{args.end} into {RAW_DIR}/ (cached pages are skipped)")
     with requests.Session() as session:
         download_statuses(session)

@@ -9,9 +9,9 @@ import pytest
 from f1whatif import clean, db
 
 
-# ---------------------------------------------------------------------------
-# Helpers that write small Jolpica-shaped files into a temporary data/raw/
-# ---------------------------------------------------------------------------
+#---------------------------------------------------------------------------
+#Helpers that write small Jolpica-shaped files into a temporary data/raw/
+#---------------------------------------------------------------------------
 def result(pos_text, driver, points, status="Finished", number="1", fl_rank=None):
     r = {
         "number": number, "positionText": pos_text, "points": str(points),
@@ -53,9 +53,9 @@ def raw(tmp_path):
     return raw
 
 
-# ---------------------------------------------------------------------------
-# Tests
-# ---------------------------------------------------------------------------
+#---------------------------------------------------------------------------
+#Tests
+#---------------------------------------------------------------------------
 def test_flatten_merges_race_split_across_pages(raw):
     races, results = clean.flatten_results(raw, [2014])
     assert len(races) == 2
@@ -82,9 +82,9 @@ def test_real_status_map_is_valid():
     status_map = clean.load_status_map()
     assert set(status_map.values()) == clean.CATEGORIES
     assert status_map["Engine"] == "mechanical"
-    assert status_map["Retired"] == "other"      # agreed: cause unknown
-    assert status_map["Puncture"] == "other"     # agreed: bad luck, not a breakdown
-    assert status_map["Out of fuel"] == "mechanical"  # agreed: team error
+    assert status_map["Retired"] == "other"      #agreed: cause unknown
+    assert status_map["Puncture"] == "other"     #agreed: bad luck, not a breakdown
+    assert status_map["Out of fuel"] == "mechanical"  #agreed: team error
     assert status_map["+3 Laps"] == "finished"
 
 
@@ -102,11 +102,11 @@ def make_race(season, rnd, points):
 
 def test_race_multipliers():
     results = pd.concat([
-        make_race(2014, 1, [25, 18, 15, 12, 10]),          # normal
-        make_race(2014, 19, [50, 36, 30, 24, 20]),         # double points
-        make_race(2021, 12, [12.5, 9, 7.5, 6, 5]),         # half points
-        make_race(2019, 1, [26, 18, 15, 12, 10]),          # winner has fastest-lap bonus: still 1
-        make_race(1953, 2, [9, 3, 2, 1.5, 1]),             # shared drives: winner full, others split
+        make_race(2014, 1, [25, 18, 15, 12, 10]),          #normal
+        make_race(2014, 19, [50, 36, 30, 24, 20]),         #double points
+        make_race(2021, 12, [12.5, 9, 7.5, 6, 5]),         #half points
+        make_race(2019, 1, [26, 18, 15, 12, 10]),          #winner has fastest-lap bonus: still 1
+        make_race(1953, 2, [9, 3, 2, 1.5, 1]),             #shared drives: winner full, others split
     ])
     flags, unclear = clean.race_multipliers(results)
     assert dict(zip(zip(flags["season"], flags["round"]), flags["multiplier"])) == {
@@ -138,16 +138,16 @@ def test_build_database_end_to_end(raw, tmp_path):
     conn.close()
 
 
-# ---------------------------------------------------------------------------
-# Found by the outside (Codex) review: disqualified drivers with a numeric position
-# ---------------------------------------------------------------------------
+#---------------------------------------------------------------------------
+#Found by the outside (Codex) review: disqualified drivers with a numeric position
+#---------------------------------------------------------------------------
 def test_disqualified_with_numeric_position_is_not_a_finish():
     df = pd.DataFrame({"position_text": ["1", "20", "R", "19"],
                        "status": ["Finished", "Disqualified", "Engine", "Not classified"]})
     out = clean.add_classified(df)
     assert out["classified"].tolist() == [1, 0, 0, 0]
     assert out["finish_pos"].isna().tolist() == [False, True, True, True]
-    assert out["position_text"].tolist() == ["1", "20", "R", "19"]      # provider's value kept
+    assert out["position_text"].tolist() == ["1", "20", "R", "19"]      #provider's value kept
 
 
 def test_russell_belgium_2024_is_not_classified_in_the_database():
