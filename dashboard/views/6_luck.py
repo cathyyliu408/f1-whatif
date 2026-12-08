@@ -16,10 +16,12 @@ finishes that season; everyone behind moves down one place. We simulate the seas
 the champions. **Luck index = how often the real champion still wins** (low = a lucky title). From 1991 on.
 """, kicker="Analysis 3 · Monte Carlo")
 
-seasons = [s for s in ui.seasons(calls) if s >= ui.FIRST_EXACT_SEASON]
+seasons = [s for s in ui.seasons(calls) if s >= ui.FIRST_EXACT_SEASON]     #the simulator covers 1991 on
 presets = calls(api_client.rules)
 labels = {"official": "The real rules of that season"} | {r["name"]: r["description"] for r in presets}
 
+#A form: changing the controls does nothing until "Run simulation" is pressed, so a big simulation
+#is not started after every single click.
 with st.form("luck_form"):
     c1, c2, c3 = st.columns(3)
     with c1:
@@ -27,6 +29,7 @@ with st.form("luck_form"):
         rules = st.selectbox("Points system", list(labels), format_func=lambda k: labels[k], key="luck_rules")
     with c2:
         st.markdown("**What counts as bad luck**")
+        #One checkbox per category; luck = the categories that are ticked.
         luck = [cat for cat, label, default in [("mechanical", "Mechanical failure", True),
                                                 ("collision", "Collision", False),
                                                 ("driver_error", "Driver error (spin, crash)", False),
@@ -40,13 +43,15 @@ with st.form("luck_form"):
         seed = st.number_input("Random seed", 0, 10_000, 42, key="luck_seed")
     st.form_submit_button("Run simulation", type="primary")
 
+#Run the simulation through the API (tuple(luck): cached functions need hashable arguments).
 with st.spinner("Simulating..."):
     result = calls(api_client.montecarlo, season, rules, tuple(luck), method, n, seed)
 
-drivers = pd.DataFrame(result["drivers"])
+drivers = pd.DataFrame(result["drivers"])        #one row per driver, most likely champion first
 champ = result["champion_official"]
 drivers["driver"] = [ui.name_with_mark(nm, d == champ) for nm, d in zip(drivers["driver_name"], drivers["driver_id"])]
 
+#Headline numbers: the luck index, the most likely champion, and how many results were re-rolled.
 m1, m2, m3 = st.columns(3)
 m1.metric(f"Luck index: {result['champion_official_name']}", f"{result['luck_index']:.1%}",
           help="Share of simulated seasons the real champion still wins.")
@@ -57,22 +62,25 @@ m3.metric("Results re-rolled", result["rerolled_results"],
                f"{result['not_rerolled']} had no finishes to draw from.")
 st.caption(("Saved result (precomputed)" if result["from_cache"] else "Computed live") +
            f" · {result['n']:,} simulations · seed {result['seed']}")
+#Warn when almost nothing was re-rolled (common from 2023, when most retirements say only "Retired").
 if result["rerolled_results"] < 5:
     st.warning("**Yellow flag:** very few results were re-rolled, so the luck index says little here. From 2023 "
                "on, most retirements are recorded only as 'Retired' (category 'other'): tick 'Other' to include "
                "them.", icon="🟡")
 
-# Title probabilities with 95% intervals
+#Title probabilities with 95% intervals
 st.subheader("Chance of winning the title")
 ui.podium(list(zip(drivers["driver"], drivers["probability"]))[:3])
+#Bar chart: everyone who won at least one simulation, plus the real champion; at most 8 bars.
 top = drivers[(drivers["probability"] > 0) | (drivers["driver_id"] == champ)].head(8)
+#error_x draws the 95% interval as a whisker; array/arrayminus = distance to the upper/lower end.
 fig = go.Figure(go.Bar(
     x=top["probability"], y=top["driver"], orientation="h",
     marker_color=[ui.ORANGE if d == champ else ui.BLUE for d in top["driver_id"]],
     error_x=dict(type="data", symmetric=False, array=top["ci_high"] - top["probability"],
                  arrayminus=top["probability"] - top["ci_low"], color="#D0D0D8", thickness=2),
-    # Long bars: the number inside the bar. Short bars, where it would not fit: no text here,
-    # an annotation just after the whisker instead (below), so it never overlaps the whisker.
+    #Long bars: the number inside the bar. Short bars, where it would not fit: no text here,
+    #an annotation just after the whisker instead (below), so it never overlaps the whisker.
     text=[f"{p:.1%}" if p >= 0.1 else "" for p in top["probability"]], textposition="inside",
     insidetextanchor="start", textangle=0))
 for driver, p, high in zip(top["driver"], top["probability"], top["ci_high"]):
@@ -84,24 +92,26 @@ ui.chart(fig, 120 + 45 * len(top))
 ui.caption("the real champion (★, orange) against everyone who won at least one simulation. "
            "The whiskers are 95% intervals; at 10,000 simulations they are at most ±1 percentage point.")
 
-# Histogram of final points, top 2
+#Histogram of final points, top 2
 left, right = st.columns(2)
 with left:
     st.subheader("Final points in the simulations")
-    hist = result["histogram"]
+    hist = result["histogram"]               #counts per points range, for the top 2 drivers
     edges = hist["bin_edges"]
     fig = go.Figure()
-    others = iter([ui.BLUE, ui.GREEN])           # the real champion is always orange
-    # Each driver is a step outline with a light fill (not solid overlapping bars, whose colours mixed into
-    # an unreadable brown where they overlapped). The step line follows the histogram's bins exactly.
+    others = iter([ui.BLUE, ui.GREEN])           #the real champion is always orange
+    #Each driver is a step outline with a light fill (not solid overlapping bars, whose colours mixed into
+    #an unreadable brown where they overlapped). The step line follows the histogram's bins exactly.
     for d, counts in hist["counts"].items():
         color = ui.ORANGE if d == champ else next(others)
+        #Each bar becomes two points (its left and right edge) at the same height: a "staircase" line.
         steps_x = [x for a, b in zip(edges[:-1], edges[1:]) for x in (a, b)]
         steps_y = [c for c in counts for _ in (0, 1)]
         fig.add_scatter(x=steps_x, y=steps_y, mode="lines", line=dict(color=color, width=2.5),
                         fill="tozeroy", fillcolor=ui.with_alpha(color, 0.15),
                         name=drivers.set_index("driver_id").loc[d, "driver"],
                         hovertemplate="%{x:g} points: %{y} simulations<extra></extra>")
+        #Dashed line: the driver's points with no re-rolls.
         fig.add_vline(x=hist["actual_points"][d], line_dash="dash", line_color=color,
                       annotation_text=f"no re-rolls: {hist['actual_points'][d]:g}",
                       annotation_position="top right" if d == champ else "top left")
@@ -113,6 +123,7 @@ with left:
 with right:
     st.subheader("Did we run enough simulations?")
     conv = calls(api_client.convergence, season, seed, rules, tuple(luck), method)
+    #Long form for Plotly: one row per (number of simulations, driver, estimate).
     rows = [{"n": n_, "driver": ui.name_with_mark(d["driver_name"], d["driver_id"] == champ), "estimate": e}
             for d in conv["drivers"] for n_, e in zip(conv["ns"], d["estimates"])]
     conv_df = pd.DataFrame(rows)
@@ -127,6 +138,7 @@ with right:
                "(at 10,000 simulations).")
 
 st.subheader("Points won or lost to bad luck")
+#The table: pick columns, then rename them to plain-English headings.
 table = drivers[["driver", "actual_points", "mean_points", "points_lost_to_bad_luck", "rerolled_results",
                  "probability"]].rename(columns={"actual_points": "points, no re-rolls", "mean_points": "average simulated points",
                                                  "points_lost_to_bad_luck": "points lost to bad luck",
@@ -143,4 +155,4 @@ st.caption("“Points, no re-rolls” = the season as it happened, scored with t
 with st.expander(f"The {result['rerolled_results']} re-rolled results"):
     st.dataframe(pd.DataFrame(result["rerolls"]), hide_index=True)
 
-calls.show()
+calls.show()          #the "API calls used on this page" box

@@ -5,6 +5,8 @@ import streamlit as st
 import api_client
 import ui
 
+#This page is text only. The facts in it (41 seasons before 1991, 136 statuses, 7 half/double-points
+#races) match the database; update them if the data changes.
 ui.header("About and limitations", """
 **F1 What-If Simulator**: a BIS 634 final project by Cathy Liu and Ashley Huang.
 It re-scores every Formula 1 championship since 1950 under different points systems, tests how robust each
@@ -47,6 +49,7 @@ this project is not affiliated with Formula 1.
 """)
 
 st.subheader("How it is built")
+#f-string: the API's address is filled in, so the page always names the API it is really using.
 st.markdown(f"""
 Python · SQLite · FastAPI (the API, at `{api_client.API_URL}`) · Streamlit + Plotly (this dashboard) · pytest.
 The dashboard gets every number from the API; it never reads the database or runs the analyses itself.

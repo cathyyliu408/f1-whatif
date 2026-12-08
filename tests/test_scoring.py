@@ -19,9 +19,9 @@ def season(rows):
 SIMPLE = Rules("simple", (10, 6, 4))
 
 
-# ---------------------------------------------------------------------------
-# rules.py
-# ---------------------------------------------------------------------------
+#---------------------------------------------------------------------------
+#rules.py
+#---------------------------------------------------------------------------
 def test_official_rules_by_era():
     assert rules.official_rules(1995).points[:2] == (10, 6)
     assert rules.official_rules(2005).points == (10, 8, 6, 5, 4, 3, 2, 1)
@@ -53,9 +53,9 @@ def test_valid_custom_table():
     assert rules.custom_rules([5, 5, 1]).points == (5.0, 5.0, 1.0)
 
 
-# ---------------------------------------------------------------------------
-# scoring.py
-# ---------------------------------------------------------------------------
+#---------------------------------------------------------------------------
+#scoring.py
+#---------------------------------------------------------------------------
 def test_basic_scoring_and_dnf():
     results = season([
         (1, "a", 1, None, 1.0), (1, "b", 2, None, 1.0), (1, "c", None, None, 1.0),
@@ -64,7 +64,7 @@ def test_basic_scoring_and_dnf():
     table = scoring.score_season(results, SIMPLE).set_index("driver_id")
     assert table.loc["b", "points"] == 16 and table.loc["b", "position"] == 1
     assert table.loc["a", "points"] == 14
-    assert table.loc["c", "points"] == 6     # DNF in race 1 scores nothing
+    assert table.loc["c", "points"] == 6     #DNF in race 1 scores nothing
     assert table.loc["a", "wins"] == 1
 
 
@@ -76,8 +76,8 @@ def test_quirk_multiplier_on_and_off():
 
 def test_fastest_lap_bonus_only_in_top_n():
     r = Rules("fl", (10, 6, 4), fastest_lap_bonus=1, fastest_lap_top=2)
-    results = season([(1, "a", 1, None, 1.0), (1, "b", 2, 1, 1.0),        # b: fastest + top 2 -> +1
-                      (2, "a", 1, None, 1.0), (2, "b", 3, 1, 1.0)])       # b: fastest but 3rd -> no bonus
+    results = season([(1, "a", 1, None, 1.0), (1, "b", 2, 1, 1.0),        #b: fastest + top 2 -> +1
+                      (2, "a", 1, None, 1.0), (2, "b", 3, 1, 1.0)])       #b: fastest but 3rd -> no bonus
     table = scoring.score_season(results, r).set_index("driver_id")
     assert table.loc["b", "points"] == 6 + 1 + 4
 
@@ -93,11 +93,11 @@ def test_sprint_points_added():
 def test_best_n_drops_worst_scores():
     r = Rules("best2", (10, 6, 4), best_n=2)
     results = season([(1, "a", 1, None, 1.0), (2, "a", 3, None, 1.0), (3, "a", 2, None, 1.0)])
-    assert scoring.score_season(results, r).iloc[0]["points"] == 16   # 10 + 6, the 4 is dropped
+    assert scoring.score_season(results, r).iloc[0]["points"] == 16   #10 + 6, the 4 is dropped
 
 
 def test_countback_breaks_ties():
-    # a and b both on 10 points; a has a win, b has none -> a ahead.
+    #a and b both on 10 points; a has a win, b has none -> a ahead.
     r = Rules("t", (6, 5, 4))
     results = season([(1, "a", 1, None, 1.0), (1, "b", 2, None, 1.0),
                       (2, "b", 2, None, 1.0), (2, "a", 3, None, 1.0)])
@@ -107,16 +107,16 @@ def test_countback_breaks_ties():
 
 
 def test_identical_countback_earlier_best_result_wins():
-    # c and d: one 3rd place each; d got it in round 1, c in round 2 -> d ahead.
+    #c and d: one 3rd place each; d got it in round 1, c in round 2 -> d ahead.
     results = season([(1, "x", 1, None, 1.0), (1, "y", 2, None, 1.0), (1, "d", 3, None, 1.0),
                       (2, "x", 1, None, 1.0), (2, "y", 2, None, 1.0), (2, "c", 3, None, 1.0)])
     order = scoring.score_season(results, SIMPLE)["driver_id"].tolist()
     assert order.index("d") < order.index("c")
 
 
-# ---------------------------------------------------------------------------
-# Found by the outside (Codex) review: rank on exact totals, round only for display
-# ---------------------------------------------------------------------------
+#---------------------------------------------------------------------------
+#Found by the outside (Codex) review: rank on exact totals, round only for display
+#---------------------------------------------------------------------------
 @pytest.mark.parametrize("factor", [1e-7, 1, 1e7])
 def test_scaling_the_table_never_changes_the_order(factor):
     """Multiplying every value of a pure race table by a positive number must keep the same order."""
@@ -131,7 +131,7 @@ def test_scaling_the_table_never_changes_the_order(factor):
             scaled = scoring.score_season(results, Rules("scaled", [p * factor for p in rules.PRESETS["p2010"].points]))
             assert scaled["driver_id"].tolist() == base["driver_id"].tolist(), (season, factor)
             if season == 2016:
-                assert scaled.iloc[0]["driver_id"] == "rosberg"     # 385 vs 380 under the 2010 table
+                assert scaled.iloc[0]["driver_id"] == "rosberg"     #385 vs 380 under the 2010 table
 
 
 def test_tiny_differences_on_top_of_a_tie_still_count():

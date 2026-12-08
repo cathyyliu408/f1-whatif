@@ -28,9 +28,11 @@ from f1whatif.analyses import rescore as rescore_analysis
 from f1whatif.analyses import montecarlo as montecarlo_analysis
 from f1whatif.analyses import robustness as robustness_analysis
 
-# The names a user may pass as ?rules=... ; anything else is rejected with 422.
+#The names a user may pass as ?rules=... ; anything else is rejected with 422.
 RulesName = Literal["official", "p1950s", "p1961_1990", "p1991_2002", "p2003_2009", "p2010"]
 
+#The web application. Each @app.get / @app.post function below becomes one URL (a "route").
+#FastAPI reads each function's parameters and type hints to check requests and to build /docs.
 app = FastAPI(
     title="F1 What-If API",
     description=(
@@ -42,21 +44,23 @@ app = FastAPI(
 )
 
 
-# ---------------------------------------------------------------------------
-# Database connection: one per request, closed afterwards
-# ---------------------------------------------------------------------------
+#---------------------------------------------------------------------------
+#Database connection: one per request, closed afterwards
+#---------------------------------------------------------------------------
 def get_conn():
+    """Give a route a database connection. Routes ask for it with conn=Depends(get_conn)."""
     path = db.db_path()
     if not path.exists():
         raise HTTPException(503, f"Database {path} not found. Run `make data` first.")
     conn = sqlite3.connect(path)
     try:
-        yield conn
+        yield conn            #the route runs here
     finally:
-        conn.close()
+        conn.close()          #always closed afterwards, even if the route raised an error
 
 
 def all_seasons(conn):
+    """Every season in the database, oldest first."""
     return [s for (s,) in conn.execute("SELECT season FROM seasons ORDER BY season")]
 
 
@@ -69,14 +73,17 @@ def check_season(conn, season):
 
 def records(df):
     """DataFrame -> list of dicts that JSON can encode (NaN / missing -> null)."""
+    #astype(object) turns NumPy numbers into plain Python ones, which JSON understands.
     rows = df.astype(object).to_dict("records")
     return [{k: (None if isinstance(v, float) and math.isnan(v) else v) for k, v in row.items()}
             for row in rows]
 
 
-# ---------------------------------------------------------------------------
-# Response shapes (shown in /docs)
-# ---------------------------------------------------------------------------
+#---------------------------------------------------------------------------
+#Response shapes (shown in /docs)
+#Each class lists the fields of one JSON answer and their types. FastAPI checks every answer
+#against its shape and shows the shapes in /docs.
+#---------------------------------------------------------------------------
 class Health(BaseModel):
     status: str
 
@@ -117,7 +124,7 @@ class SeasonSummary(BaseModel):
     drivers: int
     results: int
     by_category: dict[str, int]
-    champion_id: str | None = None          # the official world champion (from official_standings)
+    champion_id: str | None = None          #the official world champion (from official_standings)
     champion_name: str | None = None
     champion_points: float | None = None
     champion_wins: int | None = None
@@ -172,9 +179,10 @@ class ValidationReport(BaseModel):
     seasons: list[SeasonValidation]
 
 
-# ---------------------------------------------------------------------------
-# Routes
-# ---------------------------------------------------------------------------
+#---------------------------------------------------------------------------
+#Routes
+#---------------------------------------------------------------------------
+#tags group the routes into sections in /docs.
 @app.get("/health", response_model=Health, tags=["meta"])
 def health():
     """Is the API running? Returns {"status": "ok"}."""
@@ -186,6 +194,7 @@ def schema(conn=Depends(get_conn)):
     """Every table in the database: what it holds, how many rows, and each column's type and meaning."""
     out = []
     for table, (description, meanings) in db.SCHEMA_DOCS.items():
+        #PRAGMA table_info asks SQLite for a table's columns: (index, name, type, ...).
         columns = [{"name": name, "type": ctype or "TEXT", "meaning": meanings.get(name, "")}
                    for _, name, ctype, *_ in conn.execute(f"PRAGMA table_info({table})")]
         rows = conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
@@ -197,7 +206,7 @@ def schema(conn=Depends(get_conn)):
 def pipeline(conn=Depends(get_conn)):
     """How the data got here: the pipeline stages, rows per table, and the cleaning log
     (row counts before and after every cleaning step)."""
-    meta = dict(conn.execute("SELECT key, value FROM meta").fetchall())
+    meta = dict(conn.execute("SELECT key, value FROM meta").fetchall())     #{"data_version": ..., ...}
     counts = {t: conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in db.SCHEMA_DOCS}
     log = db.read_table(conn, "SELECT step, table_name, rows_before, rows_after, note FROM cleaning_log")
     return {
@@ -220,8 +229,11 @@ def data_results(
 ):
     """Cleaned race results, one row per driver per race, ordered by season, round and finishing position.
     Paginated: use `next_offset` to fetch the next page (null on the last page)."""
+    #Query(...) above: FastAPI rejects a limit over 1000 or a negative offset with 422 before we get here.
     if season is not None:
         check_season(conn, season)
+    #Build the WHERE part from the filters that were given. Values go in params (the "?" slots),
+    #never into the SQL text itself.
     where, params = [], []
     if season is not None:
         where.append("season = ?")
@@ -234,12 +246,13 @@ def data_results(
     clause = f"WHERE {' AND '.join(where)}" if where else ""
 
     total = conn.execute(f"SELECT COUNT(*) FROM results {clause}", params).fetchone()[0]
+    #"finish_pos IS NULL" sorts classified finishers first, then the drivers who did not finish.
     rows = db.read_table(
         conn,
         f"SELECT * FROM results {clause} ORDER BY season, round, finish_pos IS NULL, finish_pos LIMIT ? OFFSET ?",
         (*params, limit, offset),
     )
-    next_offset = offset + limit if offset + limit < total else None
+    next_offset = offset + limit if offset + limit < total else None     #None = this was the last page
     return {"total": total, "limit": limit, "offset": offset, "next_offset": next_offset, "rows": records(rows)}
 
 
@@ -248,17 +261,20 @@ def data_summary(conn=Depends(get_conn)):
     """Counts for the whole dataset and for each season: races, drivers, results, how results ended
     (by status category), and the official champion (name, points, wins). The database does the counting, so this is one small answer however many
     rows there are: the dashboard's Overview uses it instead of downloading every result."""
+    #Whole dataset: seasons, first and last season, races (a race = season + round), results, drivers.
     totals = conn.execute("SELECT COUNT(DISTINCT season), MIN(season), MAX(season), "
                           "COUNT(DISTINCT season || '-' || round), COUNT(*), COUNT(DISTINCT driver_id) "
                           "FROM results").fetchone()
+    #Per season: one dict each, keyed by season so the loops below can fill them in.
     per_season = {season: {"season": season, "races": races, "drivers": drivers, "results": n, "by_category": {}}
                   for season, races, drivers, n in conn.execute(
                       "SELECT season, COUNT(DISTINCT round), COUNT(DISTINCT driver_id), COUNT(*) "
                       "FROM results GROUP BY season ORDER BY season")}
+    #How results ended, per season, e.g. {"finished": 300, "mechanical": 40, ...}.
     for season, category, n in conn.execute(
             "SELECT season, status_category, COUNT(*) FROM results GROUP BY season, status_category"):
         per_season[season]["by_category"][category] = n
-    # The official champion of each season, with their points and race wins (for the Overview's champions wall).
+    #The official champion of each season, with their points and race wins (for the Overview's champions wall).
     for season, driver_id, name, points, wins in conn.execute(
             "SELECT o.season, o.driver_id, "
             "  (SELECT r.driver_name FROM results r WHERE r.season = o.season AND r.driver_id = o.driver_id LIMIT 1), "
@@ -269,6 +285,7 @@ def data_summary(conn=Depends(get_conn)):
         if season in per_season:
             per_season[season] |= {"champion_id": driver_id, "champion_name": name,
                                    "champion_points": points, "champion_wins": wins}
+    #Pair the six totals with their names, then add the per-season list.
     keys = ["seasons", "first_season", "last_season", "races", "results", "drivers"]
     return dict(zip(keys, totals)) | {"per_season": list(per_season.values())}
 
@@ -307,13 +324,14 @@ def validate(
             raise HTTPException(
                 400, f"Validation covers {first} onward. Before {first}, dropped scores and shared drives "
                      f"are not modelled, so {season} is re-scored only approximately.")
-        return saved.validation_report(conn, [season])
-    return saved.answer(conn, "validate")            # every season: saved in advance (see saved.py)
+        return saved.validation_report(conn, [season])  #one season: fast enough to compute now
+    return saved.answer(conn, "validate")            #every season: saved in advance (see saved.py)
 
 
-# ---------------------------------------------------------------------------
-# Analysis 1: re-scoring and the flip finder
-# ---------------------------------------------------------------------------
+#---------------------------------------------------------------------------
+#Analysis 1: re-scoring and the flip finder
+#---------------------------------------------------------------------------
+#One row of a championship table.
 class StandingRow(BaseModel):
     position: int
     driver_id: str
@@ -374,6 +392,7 @@ class CustomRules(BaseModel):
     best_n: int | None = Field(None, ge=1, description="Count only each driver's best N races (null = all)")
 
 
+#The JSON body of POST /analysis/rescore.
 class RescoreRequest(BaseModel):
     season: int = Field(..., examples=[2008])
     rules: CustomRules
@@ -381,6 +400,7 @@ class RescoreRequest(BaseModel):
 
 
 def run_rescore(conn, season, rules_obj, quirks):
+    """Shared by the GET and POST routes: 404 for an unknown season, else re-score it."""
     check_season(conn, season)
     return rescore_analysis.rescore(conn, season, rules_obj, quirks)
 
@@ -395,6 +415,7 @@ def rescore_get(
     """Re-score one season under a preset points system and compare with the official result:
     new vs official standings, whether the champion changes, Kendall's tau for the official top 10,
     and cumulative points race by race (for the title-race chart)."""
+    #alias="rules": the URL says ?rules=..., but in Python the variable is rules_name (rules is a module).
     return run_rescore(conn, season, rules.get_rules(rules_name, season), quirks)
 
 
@@ -403,8 +424,9 @@ def rescore_post(body: RescoreRequest, conn=Depends(get_conn)):
     """Same as GET, but with your own points table in the JSON body.
     Invalid tables (negative, increasing, more than 20 positions) return 422."""
     try:
+        #model_dump() turns the request's rules into a dict; ** passes its fields as arguments.
         custom = rules.custom_rules(**body.rules.model_dump())
-    except ValueError as error:
+    except ValueError as error:                  #e.g. points that increase: tell the user why
         raise HTTPException(422, f"Invalid points table: {error}")
     return run_rescore(conn, body.season, custom, body.quirks)
 
@@ -417,12 +439,12 @@ def flips(
 ):
     """Re-score every season under one points system and list where the champion changes.
     `flips_count_exact` counts only 1991 onward (earlier seasons are approximate)."""
-    return saved.answer(conn, "flips", rules_name=rules_name, quirks=quirks)   # saved in advance (see saved.py)
+    return saved.answer(conn, "flips", rules_name=rules_name, quirks=quirks)   #saved in advance (see saved.py)
 
 
-# ---------------------------------------------------------------------------
-# Analysis 2: title robustness (sensitivity analysis)
-# ---------------------------------------------------------------------------
+#---------------------------------------------------------------------------
+#Analysis 2: title robustness (sensitivity analysis)
+#---------------------------------------------------------------------------
 class SeasonRobustness(BaseModel):
     season: int
     approximate: bool
@@ -466,11 +488,12 @@ def robustness(
     if curve and season is None:
         raise HTTPException(400, "curve=true needs a season, e.g. /analysis/robustness?season=2008&curve=true")
     if season is not None:
+        #One season: quick enough to compute every time.
         check_season(conn, season)
         rows = [robustness_analysis.season_robustness(conn, season, rules.get_rules(rules_name, season),
                                                       delta, k, seed, quirks)]
     else:
-        # Every season: the dashboard's settings are saved in advance; others are remembered (see saved.py).
+        #Every season: the dashboard's settings are saved in advance; others are remembered (see saved.py).
         rows = saved.answer(conn, "robustness", rules_name=rules_name, delta=delta, k=k, seed=seed, quirks=quirks)
     curve_points = None
     if curve:
@@ -480,14 +503,15 @@ def robustness(
             "seasons": rows, "curve": curve_points}
 
 
-# ---------------------------------------------------------------------------
-# Analysis 3: Monte Carlo luck simulator
-# ---------------------------------------------------------------------------
-# What may count as bad luck (?luck=... can be repeated). "none" = nothing is re-rolled.
+#---------------------------------------------------------------------------
+#Analysis 3: Monte Carlo luck simulator
+#---------------------------------------------------------------------------
+#What may count as bad luck (?luck=... can be repeated). "none" = nothing is re-rolled.
 LuckName = Literal["mechanical", "collision", "driver_error", "other", "none"]
 MethodName = Literal["bootstrap", "median"]
 
 
+#One driver's line in the luck simulator's answer.
 class DriverProbability(BaseModel):
     driver_id: str
     driver_name: str
@@ -545,9 +569,10 @@ class ConvergenceResult(BaseModel):
 
 
 def check_montecarlo_season(conn, season):
-    check_season(conn, season)                                     # 404 if unknown
+    """Turn the two possible season problems into the right HTTP errors."""
+    check_season(conn, season)                                     #404 if unknown
     try:
-        montecarlo_analysis.check_season(conn, season)             # 400 if before 1991
+        montecarlo_analysis.check_season(conn, season)             #400 if before 1991
     except montecarlo_analysis.OutOfScope as e:
         raise HTTPException(400, str(e))
 
@@ -570,6 +595,7 @@ def montecarlo(
     luck_index = the real champion's share of simulated titles. The default settings are precomputed
     (`make precompute`), so they return instantly with from_cache = true."""
     check_montecarlo_season(conn, season)
+    #Remove "none" and duplicates; sorted so the same choice always gives the same cache key.
     chosen = sorted(set(luck) - {"none"})
     return montecarlo_analysis.simulate_cached(conn, season, rules_name, chosen, method, n, seed)
 

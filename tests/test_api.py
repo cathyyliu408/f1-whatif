@@ -65,7 +65,7 @@ def test_results_nulls_are_json_null():
 def test_results_bad_parameters_422(params):
     response = client.get("/data/results", params=params)
     assert response.status_code == 422
-    assert response.json()["detail"][0]["loc"][-1] in params  # names the bad field
+    assert response.json()["detail"][0]["loc"][-1] in params  #names the bad field
 
 
 def test_unknown_season_and_driver_404():
@@ -105,9 +105,9 @@ def test_validate_errors():
     assert client.get("/validate", params={"season": 2099}).status_code == 404
 
 
-# ---------------------------------------------------------------------------
-# Found by the outside (Codex) review
-# ---------------------------------------------------------------------------
+#---------------------------------------------------------------------------
+#Found by the outside (Codex) review
+#---------------------------------------------------------------------------
 @pytest.mark.parametrize("path", ["/analysis/robustness?season=2008&seed=-1",
                                   "/analysis/montecarlo?season=2008&seed=-1",
                                   "/analysis/montecarlo/convergence?season=2008&seed=-1"])
@@ -151,7 +151,7 @@ def test_convergence_uses_the_selected_settings():
     default = client.get("/analysis/montecarlo/convergence", params={"season": 2008}).json()
     mc = client.get("/analysis/montecarlo", params={"season": 2008}).json()
     hamilton = next(d for d in default["drivers"] if d["driver_id"] == "hamilton")
-    assert hamilton["estimates"][-1] == mc["luck_index"]     # last point = the answer at n = 10,000
+    assert hamilton["estimates"][-1] == mc["luck_index"]     #last point = the answer at n = 10,000
 
 
 def test_luck_other_does_not_reroll_disqualifications():
@@ -174,4 +174,4 @@ def test_summary_lists_every_official_champion():
     assert all(r["champion_name"] for r in seasons.values())
     assert (seasons[2008]["champion_name"], seasons[2008]["champion_points"], seasons[2008]["champion_wins"]) \
         == ("Lewis Hamilton", 98.0, 5)
-    assert (seasons[1988]["champion_name"], seasons[1988]["champion_points"]) == ("Ayrton Senna", 90.0)   # after dropped scores
+    assert (seasons[1988]["champion_name"], seasons[1988]["champion_points"]) == ("Ayrton Senna", 90.0)   #after dropped scores

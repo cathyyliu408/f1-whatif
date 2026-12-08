@@ -12,6 +12,7 @@ or use `curl` / Python `requests`. Interactive docs (try every route with a form
 **[{api_client.API_URL}/docs]({api_client.API_URL}/docs)**. Full reference with example answers: `docs/api.md`.
 """, kicker="Telemetry · the API")
 
+#Example requests shown on this page: (section, path, example parameters, what it does).
 ROUTES = [
     ("Data", "/health", {}, "Is the API running?"),
     ("Data", "/schema", {}, "Every table and column, with its meaning"),
@@ -32,6 +33,7 @@ ROUTES = [
      "Title chance after 100, 200, ..., 10,000 simulations"),
 ]
 
+#Each example as a full URL that can be pasted into a browser.
 for section in ["Data", "Checks", "Analysis"]:
     st.subheader(section)
     for _, path, params, what in [r for r in ROUTES if r[0] == section]:
@@ -39,6 +41,7 @@ for section in ["Data", "Checks", "Analysis"]:
         st.code(api_client.url_for(path, params), language=None)
 
 st.markdown("**POST `/analysis/rescore`**: re-score with your own points table (JSON body)")
+#In these f-strings "{{" and "}}" become a single brace in the text shown.
 st.code(f"""curl -X POST {api_client.API_URL}/analysis/rescore \\
   -H "Content-Type: application/json" \\
   -d '{{"season": 2008, "rules": {{"points": [10, 6, 4, 3, 2, 1]}}}}'""", language="bash")
@@ -59,12 +62,14 @@ st.markdown("""
 """)
 
 st.subheader("Try one")
+#"Try one": pick an example, press the button, and see the real JSON answer (opens on the rescore example).
 labels = [api_client.url_for(p, q) for _, p, q, _ in ROUTES]
 choice = st.selectbox("Example request", labels, index=labels.index(api_client.url_for("/analysis/rescore",
                                                                                        ROUTES[7][2])))
 if st.button("Send request", type="primary"):
+    #Find the route that matches the chosen URL, then call it.
     path, params = next((p, q) for _, p, q, _ in ROUTES if api_client.url_for(p, q) == choice)
     data = calls(api_client.get, path, params)
-    st.json(data, expanded=1)
+    st.json(data, expanded=1)       #expanded=1: open the first level, keep deeper parts folded
 
-calls.show()
+calls.show()          #the "API calls used on this page" box

@@ -22,9 +22,9 @@ def conn():
     connection.close()
 
 
-# ---------------------------------------------------------------------------
-# The analysis itself
-# ---------------------------------------------------------------------------
+#---------------------------------------------------------------------------
+#The analysis itself
+#---------------------------------------------------------------------------
 def test_official_rules_never_change_the_champion(conn):
     """Built-in check: re-scoring with the real rules must give the real champion (1991+)."""
     rows = rescore.flips(conn, rules.official_rules, seasons=range(1991, 2026))
@@ -33,7 +33,7 @@ def test_official_rules_never_change_the_champion(conn):
 
 
 def test_known_flip_2008_under_old_points(conn):
-    # Under 10-6-4-3-2-1 (1991-2002), Massa's 6 wins beat Hamilton's consistency.
+    #Under 10-6-4-3-2-1 (1991-2002), Massa's 6 wins beat Hamilton's consistency.
     r = rescore.rescore(conn, 2008, rules.get_rules("p1991_2002", 2008))
     assert r["champion_official"] == "hamilton"
     assert r["champion_new"] == "massa" and r["champion_changed"]
@@ -66,9 +66,9 @@ def test_pre_1991_is_labelled_approximate(conn):
     assert r["approximate"] and r["notes"]
 
 
-# ---------------------------------------------------------------------------
-# API routes
-# ---------------------------------------------------------------------------
+#---------------------------------------------------------------------------
+#API routes
+#---------------------------------------------------------------------------
 def test_api_rules_names_match_presets():
     assert set(typing.get_args(RulesName)) == set(rules.PRESET_NAMES)
 
@@ -81,9 +81,9 @@ def test_get_rescore(conn):
 
 
 def test_post_rescore_custom_table(conn):
-    # Winner-takes-all: only wins count, so the driver with the most wins is champion.
+    #Winner-takes-all: only wins count, so the driver with the most wins is champion.
     body = client.post("/analysis/rescore", json={"season": 2008, "rules": {"points": [1]}}).json()
-    assert body["champion_new"] == "massa"   # 6 wins vs Hamilton's 5
+    assert body["champion_new"] == "massa"   #6 wins vs Hamilton's 5
     assert body["rules"]["name"] == "custom"
 
 
@@ -96,7 +96,7 @@ def test_post_rescore_invalid_table_422(conn, bad):
 def test_rescore_errors(conn):
     assert client.get("/analysis/rescore", params={"season": 2099}).status_code == 404
     assert client.get("/analysis/rescore", params={"season": 2008, "rules": "nonsense"}).status_code == 422
-    assert client.get("/analysis/rescore").status_code == 422   # season is required
+    assert client.get("/analysis/rescore").status_code == 422   #season is required
 
 
 def test_get_flips(conn):

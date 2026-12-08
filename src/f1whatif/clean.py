@@ -22,7 +22,6 @@ Run it with:
 import argparse
 import hashlib
 import json
-import re
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -35,10 +34,10 @@ RAW_DIR = Path("data/raw")
 STATUS_MAP_PATH = Path(__file__).parent / "status_map.csv"
 
 CATEGORIES = {"finished", "mechanical", "driver_error", "collision", "other"}
-EXACT_FROM = 1991  # seasons before this are labelled approximate
+EXACT_FROM = 1991  #seasons before this are labelled approximate
 
-# Official points for positions 1, 2, 3, ... in each era, used to detect half/double-points races.
-# (rules.py will hold the full rules objects; these are only the race-points tables.)
+#Official points for positions 1, 2, 3, ... in each era, used to detect half/double-points races.
+#(rules.py will hold the full rules objects; these are only the race-points tables.)
 ERA_TABLES = [
     (1950, 1959, [8, 6, 4, 3, 2]),
     (1960, 1960, [8, 6, 4, 3, 2, 1]),
@@ -47,28 +46,31 @@ ERA_TABLES = [
     (2003, 2009, [10, 8, 6, 5, 4, 3, 2, 1]),
     (2010, 9999, [25, 18, 15, 12, 10, 8, 6, 4, 2, 1]),
 ]
-KNOWN_MULTIPLIERS = [0.5, 1.0, 2.0]
+KNOWN_MULTIPLIERS = [0.5, 1.0, 2.0]   #a race paid half, normal or double points
 
 
 def era_table(season):
+    """The normal race-points table for a season, e.g. 2008 -> [10, 8, 6, 5, 4, 3, 2, 1]."""
     for first, last, table in ERA_TABLES:
         if first <= season <= last:
             return table
     raise ValueError(f"No points table for {season}")
 
 
-# ---------------------------------------------------------------------------
-# Reading the raw cache
-# ---------------------------------------------------------------------------
+#---------------------------------------------------------------------------
+#Reading the raw cache
+#---------------------------------------------------------------------------
 def read_pages(raw_dir, season, endpoint):
     """Yield the MRData of every cached page for one season/endpoint, in offset order."""
+    #Sort by the number in the file name (results_0, results_100, results_200, ...), not
+    #alphabetically, where "results_1000" would come before "results_200".
     files = sorted((raw_dir / str(season)).glob(f"{endpoint}_*.json"),
                    key=lambda f: int(f.stem.split("_")[-1]))
     for f in files:
         yield json.loads(f.read_text())["MRData"]
 
 
-MISSING = (None, "", "None")  # Jolpica writes a missing car number as the text "None" (6 rows)
+MISSING = (None, "", "None")  #Jolpica writes a missing car number as the text "None" (6 rows)
 
 
 def to_int(value):
@@ -82,6 +84,7 @@ def flatten_results(raw_dir, seasons):
     Jolpica pages hold 100 result rows, so one race can be split across two
     pages; we add rows page by page and keep each race's details only once.
     """
+    #races is a dict keyed by (season, round): a race split across two pages is stored once.
     races, rows = {}, []
     for season in seasons:
         for page in read_pages(raw_dir, season, "results"):
@@ -91,6 +94,7 @@ def flatten_results(raw_dir, seasons):
                     "season": season, "round": rnd, "race_name": race["raceName"],
                     "date": race["date"], "circuit_id": race["Circuit"]["circuitId"],
                 }
+                #One output row per driver in the race; text fields from the API become numbers here.
                 for r in race["Results"]:
                     driver = r["Driver"]
                     rows.append({
@@ -111,6 +115,7 @@ def flatten_results(raw_dir, seasons):
 
 
 def flatten_sprints(raw_dir, seasons):
+    """Step 5: one row per driver per sprint race (sprints exist from 2021)."""
     rows = []
     for season in seasons:
         for page in read_pages(raw_dir, season, "sprint"):
@@ -124,11 +129,13 @@ def flatten_sprints(raw_dir, seasons):
                         "points_official": float(r["points"]),
                         "status": r["status"],
                     })
+    #Columns are named explicitly so an empty result (seasons before 2021) still has the right shape.
     return pd.DataFrame(rows, columns=["season", "round", "driver_id", "position_text",
                                        "points_official", "status"])
 
 
 def flatten_standings(raw_dir, seasons):
+    """Step 6: the official final standings of each season (only used to validate our scoring)."""
     rows = []
     for season in seasons:
         for page in read_pages(raw_dir, season, "driverStandings"):
@@ -143,27 +150,30 @@ def flatten_standings(raw_dir, seasons):
     return pd.DataFrame(rows)
 
 
-# ---------------------------------------------------------------------------
-# Cleaning steps
-# ---------------------------------------------------------------------------
-# Statuses that mean "not a finish" even when Jolpica gives a numeric position. Found by an outside
-# review: Russell (Belgium 2024) and Hamilton and Leclerc (USA 2023) were disqualified after the race
-# but are listed 19th/20th with status "Disqualified". All such rows scored 0 official points.
+#---------------------------------------------------------------------------
+#Cleaning steps
+#---------------------------------------------------------------------------
+#Statuses that mean "not a finish" even when Jolpica gives a numeric position. Found by an outside
+#review: Russell (Belgium 2024) and Hamilton and Leclerc (USA 2023) were disqualified after the race
+#but are listed 19th/20th with status "Disqualified". All such rows scored 0 official points.
 NOT_A_FINISH = {"Disqualified", "Excluded", "Not classified"}
 
-# Bump this whenever a cleaning rule changes: it is part of data_version, so answers saved in
-# mc_cache before the change are no longer used.
+#Bump this whenever a cleaning rule changes: it is part of data_version, so answers saved in
+#mc_cache before the change are no longer used.
 CLEANING_VERSION = 2
 
 
 def add_classified(df):
     """Step 2: classified = positionText is a number (and the status doesn't say otherwise).
     Points follow this, not the status text. position_text keeps what the provider sent."""
-    df = df.copy()
+    df = df.copy()                                  #never change the caller's table
+    #True when position_text is only digits ("3"), False for letters such as "R" (retired).
     is_number = df["position_text"].str.fullmatch(r"\d+")
     if "status" in df:
+        #A numeric position is still not a finish if the status says the driver was disqualified.
         is_number &= ~df["status"].isin(NOT_A_FINISH)
-    df["classified"] = is_number.astype(int)
+    df["classified"] = is_number.astype(int)        #1 = classified finisher, 0 = not
+    #finish_pos = the position as a number, or empty (<NA>) for drivers who were not classified.
     df["finish_pos"] = pd.to_numeric(df["position_text"].where(is_number), errors="coerce").astype("Int64")
     return df
 
@@ -186,6 +196,7 @@ def add_status_category(df, status_map):
     if missing:
         raise ValueError(f"Statuses missing from status_map.csv: {missing}")
     df = df.copy()
+    #e.g. "Engine" -> "mechanical", "Collision" -> "collision", "+1 Lap" -> "finished".
     df["status_category"] = df["status"].map(status_map)
     return df
 
@@ -205,14 +216,17 @@ def race_multipliers(results):
     whose factor was unclear (left at 1 and printed for a human to check).
     """
     def nearest(ratio, tolerance):
+        """The known factor (0.5, 1 or 2) closest to ratio, or None if none is within tolerance."""
         m = min(KNOWN_MULTIPLIERS, key=lambda k: abs(k - ratio))
         return m if abs(m - ratio) <= tolerance else None
 
     flags, unclear = [], []
+    #Look at one race at a time, using only classified finishers (they are the ones who score).
     for (season, rnd), race in results[results["classified"] == 1].groupby(["season", "round"]):
         table = era_table(season)
         ratios, winner_ratio = [], None
         for _, r in race.iterrows():
+            #ratio = points actually paid / points this position normally pays (1.0 in a normal race).
             pos = int(r["finish_pos"])
             if pos <= len(table) and r["points_official"] > 0:
                 ratio = r["points_official"] / table[pos - 1]
@@ -223,7 +237,7 @@ def race_multipliers(results):
             unclear.append((season, rnd, "no points for the winner"))
             continue
         median = float(pd.Series(ratios).median())
-        # The winner may carry a fastest-lap bonus point (+1/8 at most), hence the wider tolerance.
+        #The winner may carry a fastest-lap bonus point (+1/8 at most), hence the wider tolerance.
         from_winner, from_median = nearest(winner_ratio, 0.15), nearest(median, 0.1)
         if from_winner is None or from_winner != from_median:
             unclear.append((season, rnd, f"winner ratio {winner_ratio:.2f}, median ratio {median:.2f}"))
@@ -238,17 +252,18 @@ def race_multipliers(results):
 def data_version(raw_dir):
     """A short fingerprint of the raw cache + status map + CLEANING_VERSION. If any of them changes,
     so does this, which lets saved answers in mc_cache know they are stale."""
-    h = hashlib.sha256()
+    h = hashlib.sha256()                    #a hash: any change in the input gives a different result
     h.update(f"cleaning-v{CLEANING_VERSION}".encode())
+    #Every raw file (in a fixed order) and the status map feed the hash, name and contents.
     for f in sorted(raw_dir.rglob("*.json")) + [STATUS_MAP_PATH]:
         h.update(f.name.encode())
         h.update(f.read_bytes())
     return h.hexdigest()[:12]
 
 
-# ---------------------------------------------------------------------------
-# Status report (for the humans reviewing status_map.csv)
-# ---------------------------------------------------------------------------
+#---------------------------------------------------------------------------
+#Status report (for the humans reviewing status_map.csv)
+#---------------------------------------------------------------------------
 def print_status_report(results):
     """Print every status with its count, overall and from 1991, and how often
     recent seasons use the uninformative 'Retired'."""
@@ -262,46 +277,54 @@ def print_status_report(results):
     print(by_season[by_season["retired"] > 0].to_string())
 
 
-# ---------------------------------------------------------------------------
-# Build the database
-# ---------------------------------------------------------------------------
+#---------------------------------------------------------------------------
+#Build the database
+#---------------------------------------------------------------------------
 def build_database(raw_dir=RAW_DIR, db_file=None, seasons=None):
+    """Run every cleaning step in order and write all tables to SQLite (replacing the old ones)."""
     seasons = list(seasons or range(FIRST_SEASON, LAST_SEASON + 1))
     run_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    log = []
+    log = []                        #one entry per step; saved as the cleaning_log table at the end
 
     def record(step, table, before, after, note=""):
+        """Note one step's row counts in the log and print them."""
         log.append({"step": step, "table_name": table, "rows_before": before,
                     "rows_after": after, "note": note, "run_at": run_at})
         print(f"  {step:22} {table:20} {before:>7} -> {after:>7}  {note}")
 
     print("Cleaning raw data ...")
+    #Step 1: flatten the JSON into tables.
     races, results = flatten_results(raw_dir, seasons)
     record("flatten + type", "results", len(results), len(results),
            "one row per driver per race; numbers cast from text")
     record("flatten + type", "races", len(races), len(races), "one row per race")
 
+    #Safety net: the same row can appear on two neighbouring pages; keep it once.
     before = len(results)
     results = results.drop_duplicates(["season", "round", "driver_id", "car_number"])
     record("drop duplicate rows", "results", before, len(results),
            "same driver + car + race listed twice (page overlap)")
 
+    #Step 2: who was classified (and the 4 numeric positions that are really disqualifications).
     results = add_classified(results)
     overruled = results["position_text"].str.fullmatch(r"\d+") & results["status"].isin(NOT_A_FINISH)
     record("classified flag", "results", len(results), len(results),
            f"{int(results['classified'].sum())} classified, {int((results['classified'] == 0).sum())} not "
            f"(incl. {int(overruled.sum())} numeric positions with status Disqualified/Excluded/Not classified)")
 
+    #Step 3: give every status a category (finished / mechanical / collision / ...).
     status_map = load_status_map()
     results = add_status_category(results, status_map)
     counts = results["status_category"].value_counts().to_dict()
     record("status categories", "results", len(results), len(results),
            ", ".join(f"{k} {v}" for k, v in sorted(counts.items())))
 
+    #Step 4: races that paid half or double points.
     flags, unclear = race_multipliers(results)
     record("race quirk flags", "race_flags", len(races), len(flags),
            f"races with multiplier != 1; {len(unclear)} unclear (pre-1991 shared drives etc.)")
 
+    #Steps 5 and 6: sprint races and the official standings.
     sprints = add_classified(flatten_sprints(raw_dir, seasons))
     record("sprint results", "sprint_results", len(sprints), len(sprints), "2021 onward")
 
@@ -309,15 +332,18 @@ def build_database(raw_dir=RAW_DIR, db_file=None, seasons=None):
     record("official standings", "official_standings", len(standings), len(standings),
            "final standings, validation only")
 
+    #Step 7: one row per season, marking those before 1991 as approximate.
     season_df = pd.DataFrame({"season": seasons})
     season_df["approximate"] = (season_df["season"] < EXACT_FROM).astype(int)
     record("era tag", "seasons", len(season_df), len(season_df),
            f"{int(season_df['approximate'].sum())} seasons before {EXACT_FROM} marked approximate")
 
+    #A small lookup table: every status, its category and how many results have it.
     statuses = (results.groupby("status").size().rename("count").reset_index()
                 .assign(category=lambda d: d["status"].map(status_map)))
 
-    # Write everything
+    #Write everything
+    #"with conn" = one transaction: either every table is written or, on an error, none is.
     conn = db.connect(db_file)
     with conn:
         db.create_schema(conn)
@@ -340,7 +366,7 @@ def build_database(raw_dir=RAW_DIR, db_file=None, seasons=None):
         ]))
     conn.close()
 
-    # Things a human should check by hand
+    #Things a human should check by hand
     print("\nRaces with a points multiplier (check these by hand):")
     for _, f in flags.iterrows():
         name = races.set_index(["season", "round"]).loc[(f["season"], f["round"]), "race_name"]
@@ -353,6 +379,7 @@ def build_database(raw_dir=RAW_DIR, db_file=None, seasons=None):
 
 
 def main(argv=None):
+    """Command line: `python -m f1whatif.clean` builds the database; `--report` only prints statuses."""
     parser = argparse.ArgumentParser(description="Clean raw F1 data into SQLite.")
     parser.add_argument("--report", action="store_true", help="only print the status report")
     args = parser.parse_args(argv)

@@ -40,17 +40,17 @@ def test_official_standings_reproduced(conn, season):
     official = db.read_table(conn, "SELECT driver_id, position, points FROM official_standings WHERE season = ?",
                              (season,)).set_index("driver_id")
 
-    # 1. Points: every official driver, same points (to 0.01).
+    #1. Points: every official driver, same points (to 0.01).
     joined = official.join(ours[["points"]].rename(columns={"points": "points_ours"}), how="left")
     joined = joined.fillna({"points_ours": 0})
     wrong = joined[(joined["points"] - joined["points_ours"]).abs() > 0.01]
     assert wrong.empty, f"{season} points differ:\n{wrong[['points', 'points_ours']]}"
 
-    # Nobody outside the official table should score points in ours.
+    #Nobody outside the official table should score points in ours.
     extra = ours[~ours.index.isin(official.index) & (ours["points"] > 0)]
     assert extra.empty, f"{season} drivers with points missing from official standings:\n{extra}"
 
-    # 2. Order: ranked official drivers appear in the same order in our table.
+    #2. Order: ranked official drivers appear in the same order in our table.
     ranked = official.dropna(subset=["position"]).sort_values("position")
     our_order = ours.loc[ranked.index].sort_values("position").index.tolist()
     assert our_order == ranked.index.tolist(), (

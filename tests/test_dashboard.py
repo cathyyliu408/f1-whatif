@@ -17,8 +17,8 @@ from api.main import app
 from f1whatif import db
 
 DASHBOARD = Path(__file__).resolve().parents[1] / "dashboard"
-sys.path.insert(0, str(DASHBOARD))          # the pages import api_client and ui from dashboard/
-import api_client  # noqa: E402
+sys.path.insert(0, str(DASHBOARD))          #the pages import api_client and ui from dashboard/
+import api_client  #noqa: E402
 
 PAGES = sorted((DASHBOARD / "views").glob("*.py"))
 
@@ -46,9 +46,9 @@ def api(monkeypatch):
     st.cache_data.clear()
 
 
-# ---------------------------------------------------------------------------
-# api_client
-# ---------------------------------------------------------------------------
+#---------------------------------------------------------------------------
+#api_client
+#---------------------------------------------------------------------------
 def test_url_for_builds_query_strings():
     assert api_client.url_for("/health") == f"{api_client.API_URL}/health"
     url = api_client.url_for("/analysis/montecarlo", {"season": 2008, "luck": ["mechanical", "collision"],
@@ -67,12 +67,12 @@ def test_client_turns_api_errors_into_messages(api):
         api_client.montecarlo(1988)
     assert error.value.status == 400 and "1991" in error.value.message
     with pytest.raises(api_client.APIError) as error:
-        api_client.rescore_custom(2008, (1, 5))                 # increasing points: rejected with 422
+        api_client.rescore_custom(2008, (1, 5))                 #increasing points: rejected with 422
     assert error.value.status == 422
 
 
 def test_client_explains_when_the_api_is_down(monkeypatch):
-    monkeypatch.setattr(api_client, "API_URL", "http://127.0.0.1:9")        # nothing listens on port 9
+    monkeypatch.setattr(api_client, "API_URL", "http://127.0.0.1:9")        #nothing listens on port 9
     with pytest.raises(api_client.APIError) as error:
         api_client.health()
     assert "Can't reach the API at http://127.0.0.1:9" in error.value.message
@@ -80,7 +80,7 @@ def test_client_explains_when_the_api_is_down(monkeypatch):
 
 def test_api_url_comes_from_env_then_secrets_then_localhost(monkeypatch):
     monkeypatch.setenv("API_URL", "https://example-api.onrender.com/")
-    assert api_client.find_api_url() == "https://example-api.onrender.com"       # trailing / removed
+    assert api_client.find_api_url() == "https://example-api.onrender.com"       #trailing / removed
     monkeypatch.delenv("API_URL")
     monkeypatch.setattr(st, "secrets", {"API_URL": "https://from-secrets.example"})
     assert api_client.find_api_url() == "https://from-secrets.example"
@@ -90,28 +90,28 @@ def test_api_url_comes_from_env_then_secrets_then_localhost(monkeypatch):
 
 def test_all_results_follows_pages(api):
     first, _ = api_client.results(limit=1)
-    rows, urls = api_client.all_results()                      # every season: 1,000 rows per page
+    rows, urls = api_client.all_results()                      #every season: 1,000 rows per page
     assert len(rows) == first["total"] and len(urls) == -(-first["total"] // 1000)
 
 
-# ---------------------------------------------------------------------------
-# Requirement: the dashboard only uses the API
-# ---------------------------------------------------------------------------
+#---------------------------------------------------------------------------
+#Requirement: the dashboard only uses the API
+#---------------------------------------------------------------------------
 def test_dashboard_never_imports_analysis_code_or_the_database():
     for file in DASHBOARD.rglob("*.py"):
         code = file.read_text()
         assert not re.search(r"^\s*(from|import)\s+(f1whatif|api\b|sqlite3)", code, re.M), file.name
 
 
-# ---------------------------------------------------------------------------
-# Every page runs without errors and lists the API calls it used
-# ---------------------------------------------------------------------------
+#---------------------------------------------------------------------------
+#Every page runs without errors and lists the API calls it used
+#---------------------------------------------------------------------------
 @pytest.mark.parametrize("page", PAGES, ids=[p.stem for p in PAGES])
 def test_page_runs(api, page):
     at = AppTest.from_file(str(page), default_timeout=60).run()
     assert not at.exception, at.exception
     assert not at.error, [e.value for e in at.error]
-    if page.stem != "9_about":                                  # the About page is static text
+    if page.stem != "9_about":                                  #the About page is static text
         assert any("API calls used" in e.label for e in at.expander)
 
 
@@ -126,7 +126,7 @@ def test_rescore_page_shows_error_for_bad_custom_points(api):
     at = AppTest.from_file(str(DASHBOARD / "views" / "4_rescore.py"), default_timeout=60).run()
     at.radio(key="rescore_mode").set_value("Make your own").run()
     at.text_input(key="rescore_points").set_value("1, 5, 10").run()
-    assert at.error and "422" in at.error[0].value                # increasing table: the API says no
+    assert at.error and "422" in at.error[0].value                #increasing table: the API says no
 
 
 def test_gap_to_leader_labels():
@@ -148,7 +148,7 @@ def test_pages_survive_answers_without_driver_names(api, monkeypatch, page):
     def without_names(method, url, body=None):
         data = original(method, url, body)
         rows = data.get("seasons") if isinstance(data, dict) else None
-        for row in rows if isinstance(rows, list) else []:          # /pipeline's "seasons" is a string
+        for row in rows if isinstance(rows, list) else []:          #/pipeline's "seasons" is a string
             for key in ("champion_official_name", "champion_new_name", "driver_names"):
                 row.pop(key, None)
         return data
@@ -163,7 +163,7 @@ def test_champions_wall_skips_seasons_without_a_champion(monkeypatch):
     shown = []
     monkeypatch.setattr(ui.st, "html", shown.append)
     rows = [{"season": 2008, "champion_name": "Lewis Hamilton", "champion_points": 98.0, "champion_wins": 5},
-            {"season": 2009, "champion_name": None}]                       # e.g. an older API answer
+            {"season": 2009, "champion_name": None}]                       #e.g. an older API answer
     assert ui.champions_wall(rows) == 1
     assert "Lewis Hamilton" in shown[0] and "5 wins · 98 pts" in shown[0]
 
@@ -173,8 +173,8 @@ def test_podium_is_drawn_in_podium_order(monkeypatch):
     shown = []
     monkeypatch.setattr(ui.st, "html", shown.append)
     ui.podium([("Felipe Massa", 0.8161), ("Lewis Hamilton ★ real champion", 0.1839), ("Kimi Räikkönen", 0.0)])
-    label, visible = shown[0].split('">', 1)              # screen-reader label, then the visible podium
-    assert visible.index("Lewis Hamilton") < visible.index("Felipe Massa") < visible.index("Kimi")   # P2, P1, P3
+    label, visible = shown[0].split('">', 1)              #screen-reader label, then the visible podium
+    assert visible.index("Lewis Hamilton") < visible.index("Felipe Massa") < visible.index("Kimi")   #P2, P1, P3
     assert "P1 Felipe Massa 81.6%" in label
 
 
@@ -198,4 +198,4 @@ def test_overview_heals_itself_after_an_incomplete_cached_answer(api, monkeypatc
     assert not at.exception, at.exception
     assert any("reload" in c.value for c in at.caption)
     AppTest.from_file(page, default_timeout=60).run()
-    assert len(summary_requests) == 2          # the incomplete answer was not kept in the cache
+    assert len(summary_requests) == 2          #the incomplete answer was not kept in the cache

@@ -26,14 +26,14 @@ def all_seasons(conn):
     return [s for (s,) in conn.execute("SELECT season FROM seasons ORDER BY season")]
 
 
-# ---------------------------------------------------------------------------
-# The random tables
-# ---------------------------------------------------------------------------
+#---------------------------------------------------------------------------
+#The random tables
+#---------------------------------------------------------------------------
 def test_perturbed_tables_shape_order_and_range():
     rng = np.random.default_rng(0)
     tables = robustness.perturbed_tables([25, 18, 15, 12, 10], delta=0.2, k=500, rng=rng)
     assert tables.shape == (500, 5)
-    assert (np.diff(tables, axis=1) <= 0).all()            # never increases down the table
+    assert (np.diff(tables, axis=1) <= 0).all()            #never increases down the table
     assert tables.min() >= 10 * 0.8 and tables.max() <= 25 * 1.2
 
 
@@ -42,9 +42,9 @@ def test_delta_zero_gives_the_original_table():
     assert (tables == [10, 6, 4]).all()
 
 
-# ---------------------------------------------------------------------------
-# The analysis
-# ---------------------------------------------------------------------------
+#---------------------------------------------------------------------------
+#The analysis
+#---------------------------------------------------------------------------
 def test_fast_scoring_matches_score_season(conn):
     """The matrix shortcut must pick the same champion as score_season() for every season."""
     for season in all_seasons(conn):
@@ -52,7 +52,7 @@ def test_fast_scoring_matches_score_season(conn):
         sm = robustness.SeasonMatrix(conn, season, r)
         results, sprints = scoring.load_season(conn, season)
         slow = scoring.score_season(results, r, sprints)
-        slow = slow[slow["driver_id"].isin(sm.drivers)]          # without excluded drivers (Schumacher 1997)
+        slow = slow[slow["driver_id"].isin(sm.drivers)]          #without excluded drivers (Schumacher 1997)
         assert sm.reference_champion() == slow.iloc[0]["driver_id"], season
 
 
@@ -70,8 +70,8 @@ def test_same_seed_same_answer(conn):
 
 
 def test_close_title_is_less_robust_than_dominant_one(conn):
-    close = robustness.season_robustness(conn, 2008, rules.official_rules(2008))       # won by 1 point
-    dominant = robustness.season_robustness(conn, 2023, rules.official_rules(2023))    # won by 290 points
+    close = robustness.season_robustness(conn, 2008, rules.official_rules(2008))       #won by 1 point
+    dominant = robustness.season_robustness(conn, 2023, rules.official_rules(2023))    #won by 290 points
     assert close["robustness"] < 0.9 and dominant["robustness"] == 1.0
     assert sum(close["title_share"].values()) == pytest.approx(1.0)
 
@@ -83,9 +83,9 @@ def test_curve_starts_at_one_and_covers_all_deltas(conn):
     assert curve[-1]["robustness"] < 1.0
 
 
-# ---------------------------------------------------------------------------
-# API route
-# ---------------------------------------------------------------------------
+#---------------------------------------------------------------------------
+#API route
+#---------------------------------------------------------------------------
 def test_api_all_seasons(conn):
     body = client.get("/analysis/robustness", params={"k": 200}).json()
     assert len(body["seasons"]) == 77 and body["curve"] is None

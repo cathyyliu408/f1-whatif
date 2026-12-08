@@ -12,8 +12,10 @@ import pandas as pd
 
 DEFAULT_DB_PATH = "data/f1.sqlite"
 
-# One CREATE TABLE per table. Column types are SQLite types:
-# INTEGER, REAL (decimal number), TEXT. "NULL" columns may be empty.
+#One CREATE TABLE per table. Column types are SQLite types:
+#INTEGER, REAL (decimal number), TEXT. "NOT NULL" columns must always have a value; the others may be empty.
+#PRIMARY KEY = the column(s) that identify a row; SQLite refuses two rows with the same key.
+#Inside the SQL text, "--" starts a comment.
 SCHEMA = """
 CREATE TABLE seasons (
     season       INTEGER PRIMARY KEY,
@@ -106,7 +108,7 @@ CREATE INDEX idx_results_season ON results(season);
 CREATE INDEX idx_results_driver ON results(driver_id);
 """
 
-# Plain-English description of each table and column, served by the API's /schema route.
+#Plain-English description of each table and column, served by the API's /schema route.
 SCHEMA_DOCS = {
     "seasons": ("One row per season.", {
         "season": "Year, e.g. 2021",
@@ -163,6 +165,7 @@ SCHEMA_DOCS = {
     }),
 }
 
+#Every table, in the order create_schema() drops them.
 TABLES = [
     "seasons", "races", "results", "sprint_results", "statuses", "race_flags",
     "official_standings", "cleaning_log", "mc_cache", "meta",
@@ -176,7 +179,7 @@ def db_path():
 
 def connect(path=None):
     """Open a connection to the database (creating the folder if needed)."""
-    path = Path(path) if path else db_path()
+    path = Path(path) if path else db_path()     #tests pass their own temporary file here
     path.parent.mkdir(parents=True, exist_ok=True)
     return sqlite3.connect(path)
 
@@ -184,8 +187,8 @@ def connect(path=None):
 def create_schema(conn):
     """Drop every table and create them all again, empty."""
     for table in TABLES:
-        conn.execute(f"DROP TABLE IF EXISTS {table}")
-    conn.executescript(SCHEMA)
+        conn.execute(f"DROP TABLE IF EXISTS {table}")   #table names are our own constants, never user input
+    conn.executescript(SCHEMA)                          #runs every CREATE statement in SCHEMA
 
 
 def write_table(conn, table, df):
@@ -195,4 +198,6 @@ def write_table(conn, table, df):
 
 def read_table(conn, query, params=()):
     """Run a SELECT and return the result as a DataFrame."""
+    #Values are passed separately as params and fill the "?" placeholders in the query, so a value
+    #from a web request can never change the SQL itself (this prevents SQL injection).
     return pd.read_sql_query(query, conn, params=params)

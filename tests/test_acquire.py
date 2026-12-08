@@ -7,9 +7,9 @@ import pytest
 from f1whatif import acquire
 
 
-# ---------------------------------------------------------------------------
-# Fakes: stand-ins for requests.Session and its responses
-# ---------------------------------------------------------------------------
+#---------------------------------------------------------------------------
+#Fakes: stand-ins for requests.Session and its responses
+#---------------------------------------------------------------------------
 class FakeResponse:
     def __init__(self, status_code, data=None, headers=None):
         self.status_code = status_code
@@ -49,11 +49,11 @@ def isolated(tmp_path, monkeypatch):
     return tmp_path
 
 
-# ---------------------------------------------------------------------------
-# Tests
-# ---------------------------------------------------------------------------
+#---------------------------------------------------------------------------
+#Tests
+#---------------------------------------------------------------------------
 def test_pages_until_total_reached(tmp_path):
-    # 250 rows -> offsets 0, 100, 200 -> exactly 3 requests.
+    #250 rows -> offsets 0, 100, 200 -> exactly 3 requests.
     session = FakeSession([FakeResponse(200, page(250, o)) for o in (0, 100, 200)])
     pages = acquire.fetch_all_pages("2023/results", tmp_path / "2023", "results", session)
 
@@ -69,7 +69,7 @@ def test_cached_pages_are_not_downloaded_again(tmp_path):
     cache.parent.mkdir()
     cache.write_text(json.dumps(page(50, 0)))
 
-    session = FakeSession([])  # any request would fail: the queue is empty
+    session = FakeSession([])  #any request would fail: the queue is empty
     pages = acquire.fetch_all_pages("2023/results", tmp_path / "2023", "results", session)
 
     assert pages == 1
@@ -95,7 +95,7 @@ def test_gives_up_after_max_retries():
 
 
 def test_client_error_is_not_retried():
-    # 404 means the URL is wrong: fail immediately instead of retrying.
+    #404 means the URL is wrong: fail immediately instead of retrying.
     session = FakeSession([FakeResponse(404)])
     with pytest.raises(acquire.requests.HTTPError):
         acquire.get_json("https://example/x.json", {}, session)
@@ -123,4 +123,4 @@ def test_hourly_limit_pauses(monkeypatch):
 
     acquire.wait_for_rate_limit()
 
-    assert sleeps and sleeps[0] > 3500  # waits until the oldest request is an hour old
+    assert sleeps and sleeps[0] > 3500  #waits until the oldest request is an hour old

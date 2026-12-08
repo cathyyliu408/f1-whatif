@@ -7,6 +7,7 @@ import streamlit as st
 import api_client
 import ui
 
+#Every page starts the same way: a Calls object (it records the API URLs used) and a header.
 calls = ui.Calls()
 ui.header("F1 What-If Simulator", """
 In Formula 1, drivers score points for where they finish in each race, and the driver with the most points
@@ -17,12 +18,13 @@ points system, under a slightly different one, or if cars had not broken down?**
 """, kicker="Lights out · 1950–2026")
 ui.starting_lights()
 
-# One request: the API counts races, drivers and results per season (GET /data/summary), so this page
-# stays fast however much data there is (it used to download all 25,873 rows in 26 pages).
+#One request: the API counts races, drivers and results per season (GET /data/summary), so this page
+#stays fast however much data there is (it used to download all 25,873 rows in 26 pages).
 summary = calls(api_client.summary)
 status_table = calls(api_client.statuses)
-per_season = pd.DataFrame(summary["per_season"])
+per_season = pd.DataFrame(summary["per_season"])     #one row per season
 
+#Four headline numbers side by side.
 c1, c2, c3, c4 = st.columns(4)
 c1.metric(f"Seasons ({summary['first_season']}–{summary['last_season']})", summary["seasons"])
 c2.metric("Races", f"{summary['races']:,}")
@@ -30,7 +32,7 @@ c3.metric("Race results", f"{summary['results']:,}")
 c4.metric("Drivers", f"{summary['drivers']:,}")
 
 st.subheader("How big was each season?")
-left, right = st.columns(2)
+left, right = st.columns(2)              #two charts next to each other
 with left:
     fig = px.bar(per_season, x="season", y="races", labels={"season": "Season", "races": "Races (count)"},
                  color_discrete_sequence=[ui.BLUE])
@@ -44,6 +46,8 @@ with right:
     ui.caption("the 1950s had many one-off entries (including the Indianapolis 500); since the 1990s about 20–35.")
 
 st.subheader("How did races end?")
+#Turn the per-season counts into shares: one column per category, each row divided by its total,
+#then "melt" into long form (season, category, share), which Plotly's area chart expects.
 shares = (pd.DataFrame(list(per_season["by_category"]), index=per_season["season"]).fillna(0)
           .reindex(columns=ui.CATEGORY_ORDER, fill_value=0))
 shares.index.name = "season"
@@ -59,12 +63,14 @@ ui.caption("mechanical failures (red) were about a third of all results until th
 
 st.subheader("Every world champion")
 shown = ui.champions_wall(summary["per_season"])
+#If the answer came from an older API without champion fields, drop it from the cache so a reload asks again.
 if not api_client.forget_if_incomplete(api_client.summary, all(r.get("champion_name") for r in summary["per_season"])):
     st.caption("The champions will appear when you reload the page (the API was still updating).")
 if shown:
     names = [r["champion_name"] for r in summary["per_season"] if r.get("champion_name")]
+    #The highest number of titles, and every driver who has that many.
     top = max(names.count(n) for n in set(names))
-    leaders = " and ".join(sorted(n for n in set(names) if names.count(n) == top))     # ties are shared
+    leaders = " and ".join(sorted(n for n in set(names) if names.count(n) == top))     #ties are shared
     st.caption(f"{shown} seasons, {len(set(names))} different champions; the most titles: {leaders} "
                f"({top}{' each' if ' and ' in leaders else ''}). Points are the official totals (before 1991 only a driver's best results "
                "counted). Hover a card for the full name.")
@@ -74,4 +80,4 @@ with st.expander("Every status and the category we gave it"):
     st.caption("Categories come from our hand-reviewed status_map.csv. Only 'mechanical' failures are re-rolled "
                "by the luck simulator by default.")
 
-calls.show()
+calls.show()          #the "API calls used on this page" box

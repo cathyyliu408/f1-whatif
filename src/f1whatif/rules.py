@@ -16,21 +16,25 @@ Presets (any one can be applied to any season):
 
 from dataclasses import dataclass, field
 
-MAX_POSITIONS = 20  # a custom table may score at most this many places
+MAX_POSITIONS = 20  #a custom table may score at most this many places
 
 
+#@dataclass writes __init__, __eq__ and __repr__ for us from the fields below.
+#frozen=True: a Rules object cannot be changed after it is made, so it can safely be shared and
+#used as a dictionary key (the API caches answers by rules).
 @dataclass(frozen=True)
 class Rules:
     name: str
-    points: tuple                      # points for 1st, 2nd, 3rd, ...
-    sprint_points: tuple = ()          # same, for sprint races (empty = sprints score nothing)
-    fastest_lap_bonus: int = 0         # extra point(s) for the fastest lap of a race
-    fastest_lap_top: int | None = 10   # ...only if the driver finished in this top N (None = any finisher)
-    best_n: int | None = None          # count only each driver's best N race scores (None = all)
-    description: str = field(default="", compare=False)
+    points: tuple                      #points for 1st, 2nd, 3rd, ...
+    sprint_points: tuple = ()          #same, for sprint races (empty = sprints score nothing)
+    fastest_lap_bonus: int = 0         #extra point(s) for the fastest lap of a race
+    fastest_lap_top: int | None = 10   #...only if the driver finished in this top N (None = any finisher)
+    best_n: int | None = None          #count only each driver's best N race scores (None = all)
+    description: str = field(default="", compare=False)   #text only: two rules with the same points are equal
 
     def __post_init__(self):
-        # frozen dataclass: convert lists to tuples so Rules objects are hashable and immutable
+        """Runs right after __init__: tidy the tables and refuse invalid rules."""
+        #frozen dataclass: convert lists to tuples so Rules objects are hashable and immutable
         object.__setattr__(self, "points", tuple(float(p) for p in self.points))
         object.__setattr__(self, "sprint_points", tuple(float(p) for p in self.sprint_points))
         validate_table(self.points, "points")
@@ -57,16 +61,18 @@ def validate_table(table, label):
         raise ValueError(f"{label} must have between 1 and {MAX_POSITIONS} positions")
     if any(p < 0 for p in table):
         raise ValueError(f"{label} must not contain negative points")
+    #zip(table, table[1:]) pairs each place with the next one: (1st, 2nd), (2nd, 3rd), ...
     if any(a < b for a, b in zip(table, table[1:])):
         raise ValueError(f"{label} must not increase from one position to the next")
 
 
-# ---------------------------------------------------------------------------
-# Presets
-# ---------------------------------------------------------------------------
-SPRINT_2021 = (3, 2, 1)
-SPRINT_2022 = (8, 7, 6, 5, 4, 3, 2, 1)
+#---------------------------------------------------------------------------
+#Presets
+#---------------------------------------------------------------------------
+SPRINT_2021 = (3, 2, 1)                       #2021: top 3 of a sprint score
+SPRINT_2022 = (8, 7, 6, 5, 4, 3, 2, 1)        #2022 on: top 8 score
 
+#The historical points systems a season can be re-scored with, by name.
 PRESETS = {
     "p1950s": Rules("p1950s", (8, 6, 4, 3, 2), fastest_lap_bonus=1, fastest_lap_top=None,
                     description="1950s: top 5 score, +1 for fastest lap"),
@@ -79,7 +85,7 @@ PRESETS = {
     "p2010": Rules("p2010", (25, 18, 15, 12, 10, 8, 6, 4, 2, 1),
                    description="2010-present: 25 for a win, top 10 score"),
 }
-PRESET_NAMES = list(PRESETS) + ["official"]
+PRESET_NAMES = list(PRESETS) + ["official"]   #every name the API accepts for ?rules=
 
 
 def official_rules(season):
@@ -90,6 +96,7 @@ def official_rules(season):
     almost every year) and shared drives are not modelled, so pre-1991 seasons
     are approximate.
     """
+    #1) The Grand Prix points table of the season's era.
     if season < 1960:
         base = PRESETS["p1950s"]
     elif season == 1960:
@@ -103,10 +110,12 @@ def official_rules(season):
     else:
         base = PRESETS["p2010"]
 
+    #2) The fastest-lap bonus point (1950-1959 from the era table; 2019-2024 below).
     fastest_lap_bonus, fastest_lap_top = base.fastest_lap_bonus, base.fastest_lap_top
-    if 2019 <= season <= 2024:      # 1 point for fastest lap, only if finishing in the top 10
+    if 2019 <= season <= 2024:      #1 point for fastest lap, only if finishing in the top 10
         fastest_lap_bonus, fastest_lap_top = 1, 10
 
+    #3) Sprint points, from 2021.
     sprint_points = ()
     if season == 2021:
         sprint_points = SPRINT_2021
