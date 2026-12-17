@@ -31,7 +31,7 @@ digraph {{
   acquire [label="1. Acquire\\nJolpica-F1 API\\n(cached JSON, rate-limited)"];
   clean   [label="2. Clean\\ntypes, duplicates,\\nstatus categories,\\nhalf-points races"];
   store   [label="3. Store\\nSQLite\\n{counts['results']:,} results\\n{counts['races']:,} races"];
-  analyze [label="4. Analyze\\nre-scoring, robustness,\\nMonte Carlo\\n({counts['mc_cache']} saved runs)"];
+  analyze [label="4. Analyze\\nre-scoring, robustness,\\nMonte Carlo\\n({counts['mc_cache']} saved answers)"];
   api     [label="5. API\\nFastAPI\\n(JSON)"];
   dash    [label="6. Dashboard\\nStreamlit\\n(this site)"];
   acquire -> clean -> store -> analyze -> api -> dash;
