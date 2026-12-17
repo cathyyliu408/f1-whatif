@@ -10,7 +10,7 @@ import ui
 calls = ui.Calls()
 ui.header("Title robustness", """
 Instead of another era's points table, take the real one and **change every place's points a little at random**
-(e.g. 25-18-15 might become 27-17-15). We make 1,000 such nearby tables per season.
+(e.g. 25-18-15 might become 27-17-15). We make 1,000 such nearby tables per season (you can change this below).
 **Robustness = the share of them in which the same driver is still champion.**
 100% = the title was safe; near 50% = a small rule change could have flipped it.
 """, kicker="Analysis 2 · sensitivity")
@@ -30,7 +30,13 @@ st.caption(f"±{delta:.0%} means each place's points are multiplied by a random 
            f"{1 - delta:.2f} and {1 + delta:.2f}, then the table is sorted so a higher place is never worth less.")
 
 #Every season at once (season=None). At the default settings the API returns a saved answer.
-data = calls(api_client.robustness, None, delta, k, seed)
+#Only 1,000 tables with seed 42 are saved in advance. Any other setting is worked out live on the free
+#hosted API, which takes about 25-60 s, so say so instead of leaving the page faded with no message.
+if k == 1000 and seed == 42:
+    data = calls(api_client.robustness, None, delta, k, seed)
+else:
+    with st.spinner(f"Working out {k:,} random tables for every season. This can take up to a minute..."):
+        data = calls(api_client.robustness, None, delta, k, seed)
 df = pd.DataFrame(data["seasons"])
 #Colour the bars by era: grey before 1991 (approximate scoring), blue from 1991 (exact).
 df["era"] = df["approximate"].map({True: "before 1991 (approximate)", False: "1991 on (exact)"})
