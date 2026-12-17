@@ -99,7 +99,7 @@ def rescore(conn, season, rules, quirks=True, include_chart=True):
     notes = []
     if season < FIRST_EXACT_SEASON:
         notes.append(f"Seasons before {FIRST_EXACT_SEASON} are approximate: dropped scores and shared "
-                     "drives are not modelled.")
+                     "drives are not modeled.")
     if excluded:
         notes.append(f"Excluded from the championship (not ranked): {', '.join(excluded)}.")
 

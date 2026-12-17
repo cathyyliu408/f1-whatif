@@ -59,7 +59,7 @@ fig = px.area(shares, x="season", y="share", color="category", category_orders={
 ui.percent_axis(fig)
 ui.chart(fig, 420, "How each race result ended, by season (share of results)")
 ui.caption("mechanical failures (red) were about a third of all results until the 1990s and about 3% in the 2020s. "
-           "The wider grey 'other' band from 2023 is a data limit: recent results often say only 'Retired'.")
+           "The wider gray 'other' band from 2023 is a data limit: recent results often say only 'Retired'.")
 
 st.subheader("Every world champion")
 shown = ui.champions_wall(summary["per_season"])

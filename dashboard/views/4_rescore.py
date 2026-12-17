@@ -62,7 +62,7 @@ m2.metric("Champion under these rules", names[new],
 m3.metric("Kendall's tau, official top 10", f"{result['kendall_tau_top10']:.2f}",
           help="How similar the order of the official top 10 is under these rules: 1 = same order, 0 = unrelated.")
 if result["approximate"]:
-    st.warning(f"**Yellow flag:** {season} is before 1991: dropped scores and shared drives are not modelled, "
+    st.warning(f"**Yellow flag:** {season} is before 1991: dropped scores and shared drives are not modeled, "
                "so this re-scoring is approximate.", icon="🟡")
 for note in result["notes"]:
     if note.startswith("Seasons before"):
@@ -139,7 +139,7 @@ fig.update_xaxes(title="Season")
 fig.update_yaxes(title="Points system")
 ui.chart(fig, 330)
 changed = grid[grid["champion_changed"].astype(bool)]
-ui.caption(f"red = the champion changes, dark grey = same champion ({len(changed)} season–preset pairs shown). Hover a cell for the names. "
+ui.caption(f"red = the champion changes, dark gray = same champion ({len(changed)} season–preset pairs shown). Hover a cell for the names. "
            "1994, 1999 and 2008 flip under several systems: those titles depended on the points table.")
 
 calls.show()          #the "API calls used on this page" box

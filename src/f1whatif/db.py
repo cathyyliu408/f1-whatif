@@ -112,7 +112,7 @@ CREATE INDEX idx_results_driver ON results(driver_id);
 SCHEMA_DOCS = {
     "seasons": ("One row per season.", {
         "season": "Year, e.g. 2021",
-        "approximate": "1 if before 1991 (re-scoring is approximate: dropped scores and shared drives not modelled)",
+        "approximate": "1 if before 1991 (re-scoring is approximate: dropped scores and shared drives not modeled)",
     }),
     "races": ("One row per Grand Prix.", {
         "season": "Year", "round": "Race number within the season (1, 2, ...)",

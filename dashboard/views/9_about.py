@@ -40,7 +40,7 @@ st.markdown("""
 - **Michael Schumacher 1997** was excluded from the championship and is left out of every 1997 table.
 """)
 
-st.subheader("Data source and licence")
+st.subheader("Data source and license")
 st.markdown("""
 Race results 1950–2026 from the **[Jolpica-F1 API](https://github.com/jolpica/jolpica-f1)**, the community
 successor to the Ergast API, used under **CC BY-NC-SA 4.0** (attribution, non-commercial, share-alike).
@@ -53,6 +53,6 @@ st.subheader("How it is built")
 st.markdown(f"""
 Python · SQLite · FastAPI (the API, at `{api_client.API_URL}`) · Streamlit + Plotly (this dashboard) · pytest.
 The dashboard gets every number from the API; it never reads the database or runs the analyses itself.
-Charts use the Okabe-Ito colour-blind-safe palette, and the real champion is always marked with ★ as well as
-a colour.
+Charts use the Okabe-Ito color-blind-safe palette, and the real champion is always marked with ★ as well as
+a color.
 """)
