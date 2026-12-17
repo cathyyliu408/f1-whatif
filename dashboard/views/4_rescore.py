@@ -65,6 +65,8 @@ if result["approximate"]:
     st.warning(f"**Yellow flag:** {season} is before 1991: dropped scores and shared drives are not modelled, "
                "so this re-scoring is approximate.", icon="🟡")
 for note in result["notes"]:
+    if note.startswith("Seasons before"):
+        continue                    #already shown as the yellow flag above
     if "Excluded" in note:          #Schumacher 1997: in F1 the black flag means disqualification
         st.info(f"**Black flag:** {note}", icon="🏴")
     else:
