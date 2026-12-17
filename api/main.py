@@ -332,7 +332,7 @@ def validate(
         if season < first:
             raise HTTPException(
                 400, f"Validation covers {first} onward. Before {first}, dropped scores and shared drives "
-                     f"are not modelled, so {season} is re-scored only approximately.")
+                     f"are not modeled, so {season} is re-scored only approximately.")
         return saved.validation_report(conn, [season])  #one season: fast enough to compute now
     return saved.answer(conn, "validate")            #every season: saved in advance (see saved.py)
 
