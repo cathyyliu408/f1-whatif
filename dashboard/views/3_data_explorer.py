@@ -35,7 +35,9 @@ columns = ["round", "driver_name", "constructor_id", "grid", "position_text", "f
 c1, c2, c3 = st.columns(3)
 c1.metric("Rows", f"{len(df):,}")
 c2.metric("Races", df["round"].nunique())
-c3.metric("Did not finish", int((df["classified"] == 0).sum()))
+#Counts results with no official finishing place. A driver who retires late can still be classified.
+c3.metric("Not classified", int((df["classified"] == 0).sum()),
+          help="Results with no official finishing place. A driver who retires late in the race can still be classified, so this is not every retirement.")
 
 #format="%d" shows positions as whole numbers (1, not 1.0).
 st.dataframe(df[columns], hide_index=True, height=480,
