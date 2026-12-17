@@ -171,7 +171,7 @@ To read every page: request again with `offset=next_offset` until `next_offset` 
 
 Counts for the whole dataset and for each season, computed by the database: one small answer however
 many rows there are. The dashboard's Overview page uses this instead of downloading every result
-(26 pages of 1,000 rows today, 259 pages at ten times the data).
+(27 pages of 1,000 rows today, 259 pages in our benchmark at ten times the 1950–2025 data).
 
 - Parameters: none
 - Response: `seasons`, `first_season`, `last_season`, `races`, `results`, `drivers` (ints), and
