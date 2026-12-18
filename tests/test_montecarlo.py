@@ -204,7 +204,7 @@ def test_api_errors(conn):
 
 
 def test_wilson_interval_is_never_zero_width():
-    """Found by the outside (Codex) review: the old interval collapsed to [0, 0] at 0 wins."""
+    """Found by the outside review: the old interval collapsed to [0, 0] at 0 wins."""
     low, high = mc.confidence_interval(0.0, 10_000)
     assert low == 0.0 and 0 < high < 0.001
     low, high = mc.confidence_interval(1.0, 10_000)

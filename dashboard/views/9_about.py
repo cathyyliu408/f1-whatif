@@ -15,7 +15,7 @@ title is to small changes in the points table, and simulates away mechanical fai
 
 st.subheader("What the three analyses assume")
 st.markdown("""
-- **Same races, different scoring.** Every analysis keeps the real race results. In reality drivers and teams
+- **Same races, different scoring.** Re-scoring and robustness keep the real race results. In reality drivers and teams
   would have raced differently under other rules (e.g. taking fewer risks when 2nd place is worth more). So the
   answers say *what the rules did with these results*, not what would really have happened.
 - **Robustness** changes only the race points table, each place by a random amount up to ±δ (Uniform), then
