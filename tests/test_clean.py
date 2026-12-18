@@ -139,7 +139,7 @@ def test_build_database_end_to_end(raw, tmp_path):
 
 
 #---------------------------------------------------------------------------
-#Found by the outside (Codex) review: disqualified drivers with a numeric position
+#Found by the outside review: disqualified drivers with a numeric position
 #---------------------------------------------------------------------------
 def test_disqualified_with_numeric_position_is_not_a_finish():
     df = pd.DataFrame({"position_text": ["1", "20", "R", "19"],

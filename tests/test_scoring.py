@@ -115,7 +115,7 @@ def test_identical_countback_earlier_best_result_wins():
 
 
 #---------------------------------------------------------------------------
-#Found by the outside (Codex) review: rank on exact totals, round only for display
+#Found by the outside review: rank on exact totals, round only for display
 #---------------------------------------------------------------------------
 @pytest.mark.parametrize("factor", [1e-7, 1, 1e7])
 def test_scaling_the_table_never_changes_the_order(factor):

@@ -4,6 +4,9 @@ Uses the committed database data/f1.sqlite. Each test checks the documented
 response shape and the documented error codes.
 """
 
+import asyncio
+
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -18,6 +21,18 @@ def needs_database():
     if not db.db_path().exists():
         pytest.skip("data/f1.sqlite not found; run `make data` first")
 
+
+def test_overlapping_requests():
+    """Several requests at once (as when a few people use the site): none may fail with a SQLite thread error."""
+    async def run_requests():
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as session:
+            for _ in range(5):
+                responses = await asyncio.gather(
+                    session.get("/pipeline"), session.get("/validate"), session.get("/data/summary"))
+                assert [r.status_code for r in responses] == [200, 200, 200]
+
+    asyncio.run(run_requests())
 
 def test_health():
     assert client.get("/health").json() == {"status": "ok"}
@@ -113,7 +128,7 @@ def test_validate_errors():
 
 
 #---------------------------------------------------------------------------
-#Found by the outside (Codex) review
+#Found by the outside review
 #---------------------------------------------------------------------------
 @pytest.mark.parametrize("path", ["/analysis/robustness?season=2008&seed=-1",
                                   "/analysis/montecarlo?season=2008&seed=-1",

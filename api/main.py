@@ -53,7 +53,9 @@ def get_conn():
     path = db.db_path()
     if not path.exists():
         raise HTTPException(503, f"Database {path} not found. Run `make data` first.")
-    conn = sqlite3.connect(path)
+    #FastAPI can open the connection on one worker thread and run the route on another.
+    #check_same_thread=False allows that; each request still has its own connection, used by one thread at a time.
+    conn = sqlite3.connect(path, check_same_thread=False)
     try:
         yield conn            #the route runs here
     finally:
