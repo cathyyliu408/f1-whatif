@@ -204,7 +204,7 @@ def test_api_errors(conn):
 
 
 def test_wilson_interval_is_never_zero_width():
-    """Found by the outside review: the old interval collapsed to [0, 0] at 0 wins."""
+    """The old normal-approximation interval collapsed to [0, 0] at 0 wins."""
     low, high = mc.confidence_interval(0.0, 10_000)
     assert low == 0.0 and 0 < high < 0.001
     low, high = mc.confidence_interval(1.0, 10_000)
@@ -214,7 +214,7 @@ def test_wilson_interval_is_never_zero_width():
 
 
 def test_penalties_are_never_rerolled(conn):
-    """Second outside-review case: with luck=other, Russell's Belgium 2024 disqualification was re-rolled."""
+    """With luck=other, Russell's Belgium 2024 disqualification must not be re-rolled."""
     out = mc.simulate(conn, 2024, luck=("other", "mechanical", "collision", "driver_error"), n=100)
     assert not [r for r in out["rerolls"] if r["status"] in mc.PENALTIES]
     assert {"round": 14, "driver_id": "russell", "status": "Disqualified"} not in out["rerolls"]

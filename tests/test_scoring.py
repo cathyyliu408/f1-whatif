@@ -115,7 +115,7 @@ def test_identical_countback_earlier_best_result_wins():
 
 
 #---------------------------------------------------------------------------
-#Found by the outside review: rank on exact totals, round only for display
+#Rank on exact totals, round only for display
 #---------------------------------------------------------------------------
 @pytest.mark.parametrize("factor", [1e-7, 1, 1e7])
 def test_scaling_the_table_never_changes_the_order(factor):
@@ -135,7 +135,7 @@ def test_scaling_the_table_never_changes_the_order(factor):
 
 
 def test_tiny_differences_on_top_of_a_tie_still_count():
-    """Second outside-review case: 1991-2002 table + 1e-9 x the 2010 table. Rosberg and Hamilton tie
+    """1991-2002 table + 1e-9 x the 2010 table. Rosberg and Hamilton tie
     on the 1991-2002 part (136 each); the tiny extra (0.000000385 vs 0.000000380) must decide it."""
     import sqlite3
     from f1whatif import db
