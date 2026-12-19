@@ -1,7 +1,8 @@
 # F1 What-If API
 
-Base URL: `http://localhost:8000` (start it with `make api`).
-Interactive documentation, generated from the code: <http://localhost:8000/docs>.
+Base URL: `http://localhost:8000` on your own computer (start it with `make api`), or the hosted API at
+<https://f1-whatif-api.onrender.com>. Interactive documentation, generated from the code, is at `/docs` on
+either address.
 
 Every response is JSON. The dashboard gets all its data from these routes.
 
@@ -80,7 +81,7 @@ GET /schema
     "columns": [
       {"name": "season", "type": "INTEGER", "meaning": "Year, e.g. 2021"},
       {"name": "approximate", "type": "INTEGER",
-       "meaning": "1 if before 1991 (re-scoring is approximate: dropped scores and shared drives not modelled)"}
+       "meaning": "1 if before 1991 (re-scoring is approximate: dropped scores and shared drives not modeled)"}
     ]
   },
   ...
@@ -112,7 +113,7 @@ GET /pipeline
                  "statuses": 136, "race_flags": 7, "official_standings": 3131,
                  "cleaning_log": 9, "mc_cache": 60, "meta": 3},
   "cleaning_log": [
-    {"step": "flatten + type", "table_name": "results", "rows_before": 25873, "rows_after": 25873,
+    {"step": "flatten + type", "table_name": "results", "rows_before": 26379, "rows_after": 26379,
      "note": "one row per driver per race; numbers cast from text"},
     ...
   ]
@@ -201,7 +202,7 @@ GET /data/summary
 ## GET /statuses
 
 Every status text and the category we assigned it (from `src/f1whatif/status_map.csv`).
-Only `mechanical` failures are re-rolled by the luck simulator.
+By default, only `mechanical` failures are re-rolled by the luck simulator.
 
 - Parameters: none
 - Response: list of `status` (string), `category` (string: finished / mechanical / driver_error /
@@ -212,7 +213,7 @@ GET /statuses
 ```
 ```json
 [
-  {"status": "Finished", "category": "finished", "count": 8004},
+  {"status": "Finished", "category": "finished", "count": 8266},
   {"status": "+1 Lap", "category": "finished", "count": 3850},
   {"status": "Engine", "category": "mechanical", "count": 2011},
   ...
@@ -285,7 +286,7 @@ GET /validate?season=2021
 GET /validate?season=1988
 ```
 ```json
-{"detail": "Validation covers 1991 onward. Before 1991, dropped scores and shared drives are not modelled, so 1988 is re-scored only approximately."}
+{"detail": "Validation covers 1991 onward. Before 1991, dropped scores and shared drives are not modeled, so 1988 is re-scored only approximately."}
 ```
 
 ---

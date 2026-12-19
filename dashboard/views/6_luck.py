@@ -100,7 +100,7 @@ with left:
     edges = hist["bin_edges"]
     fig = go.Figure()
     others = iter([ui.BLUE, ui.GREEN])           #the real champion is always orange
-    #Each driver is a step outline with a light fill (not solid overlapping bars, whose colours mixed into
+    #Each driver is a step outline with a light fill (not solid overlapping bars, whose colors mixed into
     #an unreadable brown where they overlapped). The step line follows the histogram's bins exactly.
     for d, counts in hist["counts"].items():
         color = ui.ORANGE if d == champ else next(others)

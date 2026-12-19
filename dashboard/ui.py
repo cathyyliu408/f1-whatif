@@ -1,5 +1,5 @@
 """Shared pieces for every dashboard page: API calls with error handling,
-the "API calls used" expander, chart captions and colours."""
+the "API calls used" expander, chart captions and colors."""
 
 import html
 
@@ -7,15 +7,15 @@ import streamlit as st
 
 import api_client
 
-#Okabe-Ito palette: distinguishable with the common kinds of colour blindness.
-BLUE, ORANGE, GREEN, PINK, SKY, VERMILION, YELLOW, GREY = (
+#Okabe-Ito palette: distinguishable with the common kinds of color blindness.
+BLUE, ORANGE, GREEN, PINK, SKY, VERMILION, YELLOW, GRAY = (
     "#0072B2", "#E69F00", "#009E73", "#CC79A7", "#56B4E9", "#D55E00", "#F0E442", "#999999")
-PALETTE = [BLUE, ORANGE, GREEN, PINK, SKY, VERMILION, YELLOW, GREY]    #order Plotly uses for lines/bars
-#The same colour for each way a race can end, on every chart.
+PALETTE = [BLUE, ORANGE, GREEN, PINK, SKY, VERMILION, YELLOW, GRAY]    #order Plotly uses for lines/bars
+#The same color for each way a race can end, on every chart.
 CATEGORY_COLORS = {"finished": GREEN, "mechanical": VERMILION, "collision": ORANGE,
-                   "driver_error": PINK, "other": GREY}
+                   "driver_error": PINK, "other": GRAY}
 CATEGORY_ORDER = ["finished", "mechanical", "collision", "driver_error", "other"]
-CHAMPION_MARK = " ★ real champion"     #added to the real champion's name, so it never relies on colour alone
+CHAMPION_MARK = " ★ real champion"     #added to the real champion's name, so it never relies on color alone
 
 FIRST_EXACT_SEASON = 1991     #from 1991 on, our scoring reproduces the official standings exactly
 
@@ -49,14 +49,14 @@ class Calls:
             st.code("\n".join(shown), language=None, wrap_lines=True)
 
 
-#Racing-inspired page decoration (our own design). Colours match .streamlit/config.toml.
+#Racing-inspired page decoration (our own design). Colors match .streamlit/config.toml.
 RACE_RED, ASPHALT, CARBON_LINE, LIGHT = "#E8112D", "#0E0E11", "#2C2C35", "#F1F1F3"
 
 #CSS (the web's styling language) for our decorations. It is an f-string, so {RACE_RED} etc. are filled in
-#with the colours above, and a real CSS brace is written twice ({{ and }}).
+#with the colors above, and a real CSS brace is written twice ({{ and }}).
 STYLE = f"""
 <style>
-.chequer {{ height: 10px; border-radius: 2px; margin: 0 0 0.9rem 0;
+.checker {{ height: 10px; border-radius: 2px; margin: 0 0 0.9rem 0;
   background: repeating-conic-gradient({LIGHT} 0 25%, {ASPHALT} 0 50%) 0 0 / 10px 10px; }}
 .kicker {{ color: {RACE_RED}; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase;
   font-size: 0.8rem; border-left: 4px solid {RACE_RED}; padding-left: 0.6rem; margin-bottom: -0.4rem; }}
@@ -107,9 +107,9 @@ def style():
 
 
 def header(title, intro, kicker=None):
-    """Page title with a chequered strip and a short race-style label above it."""
-    #st.html places our own HTML on the page; the CSS classes "chequer" and "kicker" are defined in STYLE.
-    st.html('<div class="chequer"></div>' + (f'<div class="kicker">{kicker}</div>' if kicker else ""))
+    """Page title with a checkered strip and a short race-style label above it."""
+    #st.html places our own HTML on the page; the CSS classes "checker" and "kicker" are defined in STYLE.
+    st.html('<div class="checker"></div>' + (f'<div class="kicker">{kicker}</div>' if kicker else ""))
     st.title(title)
     st.markdown(intro)
 
@@ -135,7 +135,7 @@ def champions_wall(seasons):
 
 def podium(top):
     """The three most likely champions on a podium. `top` = up to 3 (label, probability) pairs, most likely
-    first; drawn in podium order P2, P1, P3. Labels and percentages are text, so nothing relies on colour."""
+    first; drawn in podium order P2, P1, P3. Labels and percentages are text, so nothing relies on color."""
     steps = {1: "p1", 2: "p2", 3: "p3"}         #CSS class per place (sets the block's height)
     places = [(place, label, p) for place, (label, p) in enumerate(top[:3], start=1)]
     order = [x for place in (2, 1, 3) for x in places if x[0] == place]      #left to right: P2, P1, P3
@@ -164,7 +164,7 @@ def chart(fig, height=420, title=None):
     so it never collides with the legend."""
     if title:
         st.markdown(f"**{title}**")
-    #Same look for every chart: our colours, a legend above the plot, the theme's font, dark grid lines.
+    #Same look for every chart: our colors, a legend above the plot, the theme's font, dark grid lines.
     fig.update_layout(height=height, colorway=PALETTE, margin=dict(l=10, r=10, t=40, b=10),
                       legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0),
                       font=dict(family="Titillium Web, Arial, sans-serif", size=13))
@@ -187,23 +187,23 @@ def season_select(options, default, key, label="Season"):
 
 
 def name_with_mark(name, is_champion):
-    """The real champion is marked by a label as well as a colour."""
+    """The real champion is marked by a label as well as a color."""
     return name + (CHAMPION_MARK if is_champion else "")
 
 
 def driver_colors(labels):
-    """Colours for driver lines: the real champion (label ending in ★ real champion) is always orange."""
-    #Everyone else takes the next palette colour; "* 3" repeats the list so it never runs out.
+    """Colors for driver lines: the real champion (label ending in ★ real champion) is always orange."""
+    #Everyone else takes the next palette color; "* 3" repeats the list so it never runs out.
     others = iter([c for c in PALETTE if c != ORANGE] * 3)
     return {label: ORANGE if label.endswith(CHAMPION_MARK) else next(others) for label in labels}
 
 
 def finish_line(fig, last_x, rows=12, cols=3):
-    """Decoration only: a chequered strip just after the last race, like a finish line.
+    """Decoration only: a checkered strip just after the last race, like a finish line.
     It sits beside the data (never on top of it) and encodes nothing."""
     left, width = last_x + 0.35, 0.6                #in x units (rounds), right of the last points
     square = width / cols
-    #A grid of rectangles; (row + col) even -> light, odd -> dark, which makes the chequer pattern.
+    #A grid of rectangles; (row + col) even -> light, odd -> dark, which makes the checker pattern.
     for row in range(rows):
         for col in range(cols):
             fig.add_shape(type="rect", xref="x", yref="paper", layer="below", line_width=0,
@@ -226,7 +226,7 @@ def gap_to_leader(points):
 
 
 def with_alpha(hex_color, alpha):
-    """'#0072B2', 0.15 -> 'rgba(0, 114, 178, 0.15)' (a see-through version of a palette colour)."""
+    """'#0072B2', 0.15 -> 'rgba(0, 114, 178, 0.15)' (a see-through version of a palette color)."""
     #"#0072B2" -> red "00", green "72", blue "B2", each read as a base-16 number.
     r, g, b = (int(hex_color[i:i + 2], 16) for i in (1, 3, 5))
     return f"rgba({r}, {g}, {b}, {alpha})"

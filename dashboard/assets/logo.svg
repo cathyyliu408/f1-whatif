@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 48" width="240" height="48" role="img" aria-label="What-If Simulator">
-  <!-- Our own logo: a small chequered flag and the project name. -->
+  <!-- Our own logo: a small checkered flag and the project name. -->
   <g transform="translate(4,8)">
     <rect x="0" y="0" width="32" height="32" rx="3" fill="#F1F1F3"/>
     <g fill="#0E0E11">

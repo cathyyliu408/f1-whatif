@@ -36,7 +36,7 @@ st.markdown("""
   in those seasons. Their 100% luck index says nothing about luck.
 - **Classified retirements** (a car that broke in the last laps but was still classified, like Massa in
   Hungary 2008) keep their real place.
-- **Half-points races** are detected from the points actually awarded (7 races, checked by hand).
+- **Half- and double-points races** are detected from the points actually awarded (7 races, checked by hand).
 - **Michael Schumacher 1997** was excluded from the championship and is left out of every 1997 table.
 """)
 

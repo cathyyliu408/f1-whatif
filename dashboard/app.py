@@ -14,8 +14,8 @@ import ui
 
 #Browser tab title and icon; "wide" uses the full width of the screen. Must be the first Streamlit call.
 st.set_page_config(page_title="F1 What-If Simulator", page_icon="🏎️", layout="wide")
-st.logo(str(Path(__file__).parent / "assets" / "logo.svg"), size="large")   #our own chequered-flag logo
-ui.style()                  #our racing theme (fonts, colours, red stripe); see ui.py
+st.logo(str(Path(__file__).parent / "assets" / "logo.svg"), size="large")   #our own checkered-flag logo
+ui.style()                  #our racing theme (fonts, colors, red stripe); see ui.py
 
 #The sidebar menu: section title -> its pages. url_path is the address, e.g. .../luck.
 pages = {

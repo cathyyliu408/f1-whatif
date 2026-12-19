@@ -61,7 +61,7 @@ def test_quirks_off_changes_double_points_season(conn):
     assert on["standings_new"][0]["points"] > off["standings_new"][0]["points"]
 
 
-def test_pre_1991_is_labelled_approximate(conn):
+def test_pre_1991_is_labeled_approximate(conn):
     r = rescore.rescore(conn, 1988, rules.official_rules(1988))
     assert r["approximate"] and r["notes"]
 

@@ -131,7 +131,7 @@ real = grid.pivot(index="preset", columns="season", values="champion_official_na
 #Hover text for every cell, e.g. "2008: Lewis Hamilton → Felipe Massa".
 text = [[f"{s}: {real.loc[p, s]} → {hover.loc[p, s]}" if matrix.loc[p, s] else f"{s}: {real.loc[p, s]} (same)"
          for s in matrix.columns] for p in matrix.index]
-#Heatmap: a coloured cell per (preset, season). xgap/ygap leave thin gaps between cells.
+#Heatmap: a colored cell per (preset, season). xgap/ygap leave thin gaps between cells.
 fig = go.Figure(go.Heatmap(z=matrix.values, x=matrix.columns, y=[labels[p] for p in matrix.index],
                            text=text, hoverinfo="text", colorscale=[[0, "#2A2A33"], [1, ui.VERMILION]],
                            showscale=False, xgap=2, ygap=2))
