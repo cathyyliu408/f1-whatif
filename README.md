@@ -83,9 +83,24 @@ Source: every Formula 1 race result 1950–2026 from the Jolpica-F1 API.
 | race_flags | races that paid half or double points |
 | seasons | each season; before 1991 marked approximate |
 | cleaning_log | row counts before and after every cleaning step |
-| mc_cache | saved Monte Carlo results for the default settings (`make precompute`) |
+| mc_cache | saved answers for the dashboard's default settings: Monte Carlo, flips, robustness, validation (`make precompute`) |
 
 To browse it, open `data/f1.sqlite` with the VS Code "SQLite Viewer" extension.
+
+## Data license
+The race data come from the [Jolpica-F1 API](https://github.com/jolpica/jolpica-f1) and are used under
+the [Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International license](https://creativecommons.org/licenses/by-nc-sa/4.0/)
+(CC BY-NC-SA 4.0). `data/f1.sqlite` is an adapted version of that data, and we share it under the same license.
+
+Changes we made to the original data:
+- flattened the JSON responses into tables and converted text to numbers
+- grouped the 136 status texts into five categories (`src/f1whatif/status_map.csv`)
+- marked which results were classified, and treated 4 disqualified results that had a numeric position as non-finishers
+- flagged the 7 races that paid half or double points
+- added our own tables: the cleaning log and saved analysis results
+
+This is a non-commercial student project. Formula 1 is a trademark of Formula One Licensing B.V.;
+this project is not affiliated with Formula 1.
 
 ## Layout
 - `src/f1whatif/` — data pipeline, scoring, and the three analyses
@@ -93,7 +108,7 @@ To browse it, open `data/f1.sqlite` with the VS Code "SQLite Viewer" extension.
 - `dashboard/` — Streamlit app: `app.py` (menu), `views/` (one file per page), `api_client.py` (the only way it gets data)
 - `tests/` — pytest tests
 - `scripts/benchmark_scaling.py` — scalability benchmark (results in `docs/scalability_benchmark.md`)
-- `docs/` — design document, API docs, decision log
+- `docs/` — design document, API docs, hosting notes, scalability benchmark
 
 ## Authors
 - Cathy Liu 
