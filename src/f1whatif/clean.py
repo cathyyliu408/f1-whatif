@@ -153,8 +153,8 @@ def flatten_standings(raw_dir, seasons):
 #---------------------------------------------------------------------------
 #Cleaning steps
 #---------------------------------------------------------------------------
-#Statuses that mean "not a finish" even when Jolpica gives a numeric position. Found by an outside
-#review: Russell (Belgium 2024) and Hamilton and Leclerc (USA 2023) were disqualified after the race
+#Statuses that mean "not a finish" even when Jolpica gives a numeric position. For example,
+#Russell (Belgium 2024) and Hamilton and Leclerc (USA 2023) were disqualified after the race
 #but are listed 19th/20th with status "Disqualified". All such rows scored 0 official points.
 NOT_A_FINISH = {"Disqualified", "Excluded", "Not classified"}
 

@@ -128,7 +128,7 @@ def test_validate_errors():
 
 
 #---------------------------------------------------------------------------
-#Found by the outside review
+#Negative seeds are rejected
 #---------------------------------------------------------------------------
 @pytest.mark.parametrize("path", ["/analysis/robustness?season=2008&seed=-1",
                                   "/analysis/montecarlo?season=2008&seed=-1",

@@ -81,8 +81,8 @@ def finish_pool(results, driver, constructor, rnd):
 
 
 #Penalties are never bad luck, whatever `luck` says: these statuses are in the category "other",
-#so ticking "other" used to re-roll them (e.g. Russell's disqualification, Belgium 2024; found by an
-#outside review). 61 results from 1991 on. "Underweight" = the car failed the weight check and was
+#so ticking "other" used to re-roll them (e.g. Russell's disqualification, Belgium 2024).
+#61 results from 1991 on. "Underweight" = the car failed the weight check and was
 #disqualified.
 PENALTIES = {"Disqualified", "Excluded", "Underweight"}
 
@@ -232,8 +232,8 @@ def confidence_interval(p, n):
     """95% Wilson score interval for a share p out of n simulations.
 
     We used p +/- 1.96 * sqrt(p (1 - p) / n) before. That interval collapses to [0, 0] or [1, 1]
-    when a driver wins none or all of the simulations, as if there were no uncertainty at all
-    (pointed out by an outside review). Wilson's interval stays inside [0, 1] and is never zero-width:
+    when a driver wins none or all of the simulations, as if there were no uncertainty at all.
+    Wilson's interval stays inside [0, 1] and is never zero-width:
     with 0 wins out of 10,000 it is [0, 0.00038]. It only measures the uncertainty from running a
     finite number of simulations, not whether the simulation model itself is right.
     """

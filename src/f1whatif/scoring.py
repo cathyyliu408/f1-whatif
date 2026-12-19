@@ -116,7 +116,7 @@ def score_season(results, rules, sprints=None, quirks=True):
         exact = exact_totals(sprints["driver_id"], sprint_points, exact)
 
     standings = totals.rename("points").reset_index()
-    #Rank on EXACT totals (fractions), never on rounded or floating-point ones. An outside review showed
+    #Rank on EXACT totals (fractions), never on rounded or floating-point ones. There are
     #two ways floats go wrong: rounding made 0.0000385 and 0.000038 equal, and with tiny extra points
     #(136.000000385 vs 136.000000380) any rounding tolerance still created a false tie, so countback
     #picked the wrong champion. With fractions, a tie means the totals are truly equal.
