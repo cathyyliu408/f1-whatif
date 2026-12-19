@@ -93,7 +93,7 @@ def official_rules(season):
 
     Exact from 1991 (the project's validated scope). Before 1991 this returns
     the era's race table only: dropped scores ("best N results", which changed
-    almost every year) and shared drives are not modelled, so pre-1991 seasons
+    almost every year) and shared drives are not modeled, so pre-1991 seasons
     are approximate.
     """
     #1) The Grand Prix points table of the season's era.

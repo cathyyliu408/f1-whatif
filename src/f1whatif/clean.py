@@ -34,7 +34,7 @@ RAW_DIR = Path("data/raw")
 STATUS_MAP_PATH = Path(__file__).parent / "status_map.csv"
 
 CATEGORIES = {"finished", "mechanical", "driver_error", "collision", "other"}
-EXACT_FROM = 1991  #seasons before this are labelled approximate
+EXACT_FROM = 1991  #seasons before this are labeled approximate
 
 #Official points for positions 1, 2, 3, ... in each era, used to detect half/double-points races.
 #(rules.py will hold the full rules objects; these are only the race-points tables.)
@@ -271,7 +271,7 @@ def print_status_report(results):
     recent = results[results["season"] >= EXACT_FROM]["status"].value_counts()
     for status, n in results["status"].value_counts().items():
         print(f"{status:28}{n:7}{recent.get(status, 0):7}")
-    print("\nNon-classified results labelled just 'Retired', by season:")
+    print("\nNon-classified results labeled just 'Retired', by season:")
     dnf = results[results["position_text"] == "R"]
     by_season = dnf.groupby("season")["status"].agg(total="size", retired=lambda s: (s == "Retired").sum())
     print(by_season[by_season["retired"] > 0].to_string())

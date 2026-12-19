@@ -38,13 +38,13 @@ else:
     with st.spinner(f"Working out {k:,} random tables for every season. This can take up to a minute..."):
         data = calls(api_client.robustness, None, delta, k, seed)
 df = pd.DataFrame(data["seasons"])
-#Colour the bars by era: grey before 1991 (approximate scoring), blue from 1991 (exact).
+#Color the bars by era: gray before 1991 (approximate scoring), blue from 1991 (exact).
 df["era"] = df["approximate"].map({True: "before 1991 (approximate)", False: "1991 on (exact)"})
 df["champion"] = df["champion_name"]
 
 st.subheader(f"Every season at ±{delta:.0%}")
 fig = px.bar(df, x="season", y="robustness", color="era", hover_data=["champion"],
-             color_discrete_map={"before 1991 (approximate)": ui.GREY, "1991 on (exact)": ui.BLUE},
+             color_discrete_map={"before 1991 (approximate)": ui.GRAY, "1991 on (exact)": ui.BLUE},
              labels={"season": "Season", "robustness": "Robustness (share of nearby tables, %)", "era": ""})
 ui.percent_axis(fig)
 ui.chart(fig, 400)
@@ -68,7 +68,7 @@ with left:
     fig.update_xaxes(tickformat=".0%")
     ui.percent_axis(fig)
     #A dotted line where the slider is, linking this chart to the one above.
-    fig.add_vline(x=delta, line_dash="dot", line_color=ui.GREY, annotation_text="slider")
+    fig.add_vline(x=delta, line_dash="dot", line_color=ui.GRAY, annotation_text="slider")
     ui.chart(fig, 380)
     ui.caption("the line starts at 100% (no change = same champion, our built-in check). "
                "The faster it drops, the more the title depended on the exact points table.")

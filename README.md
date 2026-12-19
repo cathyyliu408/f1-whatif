@@ -84,6 +84,7 @@ Source: every Formula 1 race result 1950–2026 from the Jolpica-F1 API.
 | seasons | each season; before 1991 marked approximate |
 | cleaning_log | row counts before and after every cleaning step |
 | mc_cache | saved answers for the dashboard's default settings: Monte Carlo, flips, robustness, validation (`make precompute`) |
+| meta | the data version (a fingerprint of the raw data), build time, and seasons covered |
 
 To browse it, open `data/f1.sqlite` with the VS Code "SQLite Viewer" extension.
 

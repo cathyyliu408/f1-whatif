@@ -33,7 +33,7 @@ GitHub**, and you must give each access to the `f1-whatif` repository on GitHub'
 
 ### Dashboard on Streamlit Community Cloud (about 10 minutes)
 1. **Create app**. With a private repo, use **Switch to interactive picker** (the "paste a GitHub URL"
-   form stays greyed out because Streamlit can't read a private repo from a link).
+   form stays grayed out because Streamlit can't read a private repo from a link).
 2. Repository `cathyyliu408/f1-whatif`, branch `main`, main file path `dashboard/app.py`
    (replace the default `streamlit_app.py`), app URL `f1-whatif-bis634`.
 3. **Advanced settings** → Python version: the newest offered → Secrets:
@@ -49,11 +49,11 @@ GitHub**, and you must give each access to the `f1-whatif` repository on GitHub'
 
 - **Free services sleep.** Render stops the API after 15 minutes without visitors; the next request wakes
   it in about a minute (the dashboard shows "Connecting to the API..."). Streamlit Cloud also puts apps to
-  sleep after a while without visitors. **Before the defense or a demo, open the site a few minutes early.**
+  sleep after a while without visitors. **Before a demo, open the site a few minutes early.**
 - **Speed.** The free API has a tenth of a CPU. Everything the dashboard shows with its default settings
   is saved in advance and answers in about 0.15 s. A setting that is not saved (e.g. a different seed or
-  number of random tables on the Robustness page) is computed the first time, which took up to about
-  30 s online, and is then remembered until the API restarts.
+  number of random tables on the Robustness page) is computed the first time, which took about
+  25 to 40 s online when we measured it, and is then remembered until the API restarts.
 - **Changing the data** (e.g. adding the 2026 season): set `LAST_SEASON` in `src/f1whatif/acquire.py`,
   run `make data` (download, clean, and `make precompute`), commit `data/f1.sqlite`, and merge into `main`.
   A test fails if the saved answers are missing.

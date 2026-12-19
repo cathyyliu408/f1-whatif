@@ -1,6 +1,6 @@
 #Dashboard look: a racing-inspired dark theme (our own design, not Formula 1's branding).
 #Streamlit reads this file when you run `make dashboard` from the repo root, and Streamlit Community
-#Cloud reads it from the repo root too. Chart colours stay the colour-blind-safe Okabe-Ito palette.
+#Cloud reads it from the repo root too. Chart colors stay the color-blind-safe Okabe-Ito palette.
 
 [theme]
 base = "dark"

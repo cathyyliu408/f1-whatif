@@ -29,7 +29,7 @@ if report["all_match"]:
 else:
     st.error("**Red flag:** some seasons do not match; see the differences below.", icon="🚩")
 
-#One bar per season; colour AND a ✓/✗ symbol show the result (never colour alone).
+#One bar per season; color AND a ✓/✗ symbol show the result (never color alone).
 fig = go.Figure(go.Bar(x=seasons["season"], y=seasons["drivers_compared"],
                        marker_color=[ui.GREEN if m else ui.VERMILION for m in seasons["match"]],
                        text=["✓" if m else "✗" for m in seasons["match"]], textposition="outside",

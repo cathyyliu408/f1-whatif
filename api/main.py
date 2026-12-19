@@ -7,7 +7,7 @@ response for every route.
 The dashboard gets ALL its data from these routes; it never reads the
 database or runs the analyses itself.
 
-Error behaviour (same for every route):
+Error behavior (same for every route):
   422  a parameter has the wrong type or is out of range (FastAPI checks this
        automatically from the type hints below, and names the bad field)
   404  the season (or driver) does not exist in our data

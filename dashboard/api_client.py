@@ -140,7 +140,7 @@ def results(season=None, driver=None, limit=1000, offset=0):
     return get("/data/results", {"season": season, "driver": driver, "limit": limit, "offset": offset})
 
 
-@st.cache_data(ttl=CACHE_SECONDS, show_spinner="Loading every race result (27 pages of 1,000 rows)...")
+@st.cache_data(ttl=CACHE_SECONDS, show_spinner="Loading race results...")
 def all_results(season=None, driver=None):
     """Every matching row, following next_offset page by page. Returns (rows, urls)."""
     rows, urls, offset = [], [], 0
