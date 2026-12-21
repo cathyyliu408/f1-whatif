@@ -127,16 +127,19 @@ def health():
 
 @st.cache_data(ttl=CACHE_SECONDS, show_spinner=False)
 def schema():
+    #Every table and column with its meaning (Data explorer page).
     return get("/schema")
 
 
 @st.cache_data(ttl=CACHE_SECONDS, show_spinner=False)
 def pipeline():
+    #Row counts per table and the cleaning log (Pipeline page).
     return get("/pipeline")
 
 
 @st.cache_data(ttl=CACHE_SECONDS, show_spinner=False)
 def results(season=None, driver=None, limit=1000, offset=0):
+    #One page of cleaned results (at most `limit` rows, starting at row `offset`).
     return get("/data/results", {"season": season, "driver": driver, "limit": limit, "offset": offset})
 
 
@@ -161,21 +164,25 @@ def summary():
 
 @st.cache_data(ttl=CACHE_SECONDS, show_spinner=False)
 def statuses():
+    #Each finishing-status text and its category.
     return get("/statuses")
 
 
 @st.cache_data(ttl=CACHE_SECONDS, show_spinner=False)
 def rules(season=None):
+    #The points-system presets (and the season's real rules when a season is given).
     return get("/rules", {"season": season})
 
 
 @st.cache_data(ttl=CACHE_SECONDS, show_spinner=False)
 def validate(season=None):
+    #Our standings compared with the official ones (one season, or all from 1991).
     return get("/validate", {"season": season})
 
 
 @st.cache_data(ttl=CACHE_SECONDS, show_spinner=False)
 def rescore(season, rules="official", quirks=True):
+    #One season re-scored under a preset points system.
     return get("/analysis/rescore", {"season": season, "rules": rules, "quirks": quirks})
 
 
@@ -211,5 +218,6 @@ def montecarlo(season, rules="official", luck=("mechanical",), method="bootstrap
 
 @st.cache_data(ttl=CACHE_SECONDS, show_spinner=False)
 def convergence(season, seed=42, rules="official", luck=("mechanical",), method="bootstrap"):
+    #How the title chances settle as the number of simulations grows (100 ... 10,000).
     return get("/analysis/montecarlo/convergence", {"season": season, "seed": seed, "rules": rules,
                                                     "luck": list(luck) or ["none"], "method": method})

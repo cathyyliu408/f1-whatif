@@ -116,6 +116,7 @@ def acquisition_hours(pages):
 
 
 def run():
+    #Time each API route on scaled copies of the database and Monte Carlo at larger N, then delete the copies.
     source = db.db_path()                 #the real database: read once, never written
     workdir = Path(tempfile.mkdtemp(prefix="f1-benchmark-"))
     client = TestClient(app)              #calls the API in-process, without a server or network
