@@ -7,6 +7,11 @@ simulate away mechanical failures to see how much luck decided each title.
 Stack: Python, SQLite, FastAPI (API), Streamlit (dashboard), pytest (tests).
 Data: [Jolpica-F1](https://github.com/jolpica/jolpica-f1) (CC BY-NC-SA 4.0).
 
+## Final report
+The full design document is in [docs/design.md](docs/design.md). It covers the data
+pipeline, the analyses, the API, the dashboard, scalability, limitations, and
+screenshots of every page (images in [docs/screenshots/](docs/screenshots/)).
+
 ## Live site
 Hosting setup is in [docs/deploy.md](docs/deploy.md) (API on Render, dashboard on Streamlit Community Cloud).
 - Dashboard: https://f1-whatif-bis634.streamlit.app
@@ -109,7 +114,7 @@ this project is not affiliated with Formula 1.
 - `dashboard/` — Streamlit app: `app.py` (menu), `views/` (one file per page), `api_client.py` (the only way it gets data)
 - `tests/` — pytest tests
 - `scripts/benchmark_scaling.py` — scalability benchmark (results in `docs/scalability_benchmark.md`)
-- `docs/` — design document, API docs, hosting notes, scalability benchmark
+- `docs/` — final design document (`design.md`) and its screenshots, API docs, hosting notes, scalability benchmark
 
 ## Authors
 - Cathy Liu 
