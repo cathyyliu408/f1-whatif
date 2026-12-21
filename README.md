@@ -114,7 +114,7 @@ this project is not affiliated with Formula 1.
 - `dashboard/` — Streamlit app: `app.py` (menu), `views/` (one file per page), `api_client.py` (the only way it gets data)
 - `tests/` — pytest tests
 - `scripts/benchmark_scaling.py` — scalability benchmark (results in `docs/scalability_benchmark.md`)
-- `docs/` — final design document (`design.md`) and its screenshots, API docs, hosting notes, scalability benchmark
+- `docs/` — final design document (`report.md`) and its screenshots, API docs, hosting notes, scalability benchmark
 
 ## Authors
 - Cathy Liu 
