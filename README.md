@@ -8,7 +8,7 @@ Stack: Python, SQLite, FastAPI (API), Streamlit (dashboard), pytest (tests).
 Data: [Jolpica-F1](https://github.com/jolpica/jolpica-f1) (CC BY-NC-SA 4.0).
 
 ## Final report
-The full design document is in [docs/design.md](docs/design.md). It covers the data
+The full design document is in [docs/design.md](docs/report.md). It covers the data
 pipeline, the analyses, the API, the dashboard, scalability, limitations, and
 screenshots of every page (images in [docs/screenshots/](docs/screenshots/)).
 
