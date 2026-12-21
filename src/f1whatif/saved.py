@@ -147,6 +147,7 @@ def precompute(db_file):
 
 
 def main():
+    #Command line: `python -m f1whatif.saved` (run by `make data` and `make precompute`).
     argparse.ArgumentParser(description="Save the default answers of the slow API routes into mc_cache.").parse_args()
     precompute(db.db_path())
 

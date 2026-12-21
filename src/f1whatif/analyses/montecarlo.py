@@ -394,6 +394,7 @@ def precompute(db_file, seasons=None):
 
 
 def main():
+    #Command line: `python -m f1whatif.analyses.montecarlo` (optionally --season 2008 --season 2021).
     parser = argparse.ArgumentParser(description="Precompute default Monte Carlo results into mc_cache.")
     parser.add_argument("--season", type=int, action="append", help="only these seasons (repeatable)")
     args = parser.parse_args()
